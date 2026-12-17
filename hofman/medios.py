@@ -54,6 +54,16 @@ def resumen(ruta: Path) -> dict:
             "transferencia": video.get("color_transfer"),
             "rotacion": next((sd.get("rotation") for sd in video.get("side_data_list", []) if "rotation" in sd), 0),
         }
+    avisos = []
+    if video:
+        fps = r["video"]["fps"]
+        if fps and abs(fps - round(fps)) < 0.05 and round(fps) not in (30, 60):
+            avisos.append(f"Grabado a {fps:g} fps. Lo acordado es 30 fps (luz de 60 Hz en Colombia).")
+        elif fps and abs(fps - 29.97) < 0.01:
+            avisos.append("Grabado a 29,97 fps. Mejor 30 exactos y igual en todas las cámaras.")
+    if audios and audios[0].get("channels") == 1:
+        avisos.append("Audio mono: las dos voces quedan mezcladas.")
+    r["avisos"] = avisos
     return r
 
 

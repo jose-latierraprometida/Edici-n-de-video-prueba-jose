@@ -30,6 +30,7 @@ def revisar(video: Path, pista: int = 0) -> dict:
     recortes = np.zeros(canales)
     rms_vent = [[] for _ in range(canales)]
     sxy = sxx = syy = 0.0
+    corr_vent = []
     total = 0
     resto = b""
     while True:
@@ -50,6 +51,10 @@ def revisar(video: Path, pista: int = 0) -> dict:
         for c in range(canales):
             rms_vent[c].extend(r[:, c].tolist())
         if canales >= 2:
+            a, b = v[:, :, 0], v[:, :, 1]
+            num = (a * b).sum(axis=1)
+            den = np.sqrt((a ** 2).sum(axis=1) * (b ** 2).sum(axis=1))
+            corr_vent.extend(np.where(den > 0, num / np.maximum(den, 1e-12), 0).tolist())
             sxy += float((x[:, 0] * x[:, 1]).sum())
             sxx += float((x[:, 0] ** 2).sum())
             syy += float((x[:, 1] ** 2).sum())
@@ -83,25 +88,37 @@ def revisar(video: Path, pista: int = 0) -> dict:
         r["correlacion_LR"] = round(float(corr), 3)
         r["tiempo_domina_izq"] = round(dom_l, 2)
         r["tiempo_domina_der"] = round(dom_r, 2)
+        cv = np.array(corr_vent)
+        corr_voz = float(np.median(cv[activas])) if activas.any() else 0.0
+        r["correlacion_en_voz"] = round(corr_voz, 2)
         if corr > 0.97 and abs(por_canal[0]["pico_dbfs"] - por_canal[1]["pico_dbfs"]) < 1:
             diag.append("PISTAS DUPLICADAS: izquierdo y derecho son iguales (mono copiado a estéreo). "
                         "Activa el modo estéreo en DJI Mimo y entrada estéreo en la app de cámara.")
         elif dom_l > 0.05 and dom_r > 0.05:
             diag.append("BIEN: cada micrófono va en su propia pista (se distingue quién habla).")
+        elif corr_voz > 0.7:
+            diag.append("VOCES MEZCLADAS: los dos canales captan las mismas voces casi al mismo nivel. "
+                        "Suele pasar cuando graba el micrófono interno del iPhone en estéreo, o cuando el "
+                        "receptor DJI está en mono. Revisa la entrada de audio en la app (USB / DJI) "
+                        "y el modo estéreo en DJI Mimo.")
         else:
             diag.append("DUDOSO: los canales son distintos, pero casi siempre domina uno. "
                         "¿Hablaron las dos personas? Revisa que ambos transmisores estén encendidos.")
 
     for c in por_canal:
         n = c["canal"]
-        if c["muestras_saturadas"] > 0 or c["pico_dbfs"] > -1:
-            diag.append(f"{n}: SATURA (pico {c['pico_dbfs']} dBFS). Baja la ganancia un paso.")
-        elif c["pico_dbfs"] < -20:
-            diag.append(f"{n}: muy bajo (pico {c['pico_dbfs']} dBFS). Sube la ganancia.")
-        elif c["pico_dbfs"] > -6:
-            diag.append(f"{n}: picos altos ({c['pico_dbfs']} dBFS), sin saturar. Bien, aunque sin margen.")
-        else:
-            diag.append(f"{n}: nivel bueno (pico {c['pico_dbfs']} dBFS).")
+        voz = c["voz_rms_dbfs"]
+        if c["muestras_saturadas"] > 0:
+            diag.append(f"{n}: SATURA ({c['muestras_saturadas']} muestras recortadas). Baja la ganancia un paso.")
+        elif c["pico_dbfs"] > -3:
+            diag.append(f"{n}: algún pico muy alto ({c['pico_dbfs']} dBFS), sin recortar. "
+                        "Si fue una palmada, está bien.")
+        if voz is not None and voz < -30:
+            diag.append(f"{n}: la voz está baja (promedio {voz} dBFS; lo ideal es -24 a -18). Sube la ganancia.")
+        elif voz is not None and voz > -14:
+            diag.append(f"{n}: la voz está muy alta (promedio {voz} dBFS). Baja la ganancia.")
+        elif voz is not None:
+            diag.append(f"{n}: nivel de voz bueno (promedio {voz} dBFS).")
         if c["ruido_fondo_dbfs"] is not None and c["ruido_fondo_dbfs"] > -50:
             diag.append(f"{n}: ruido de fondo alto ({c['ruido_fondo_dbfs']} dBFS). Revisa ventiladores, aire o calle.")
     return r

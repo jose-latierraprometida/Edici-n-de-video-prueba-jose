@@ -40,3 +40,8 @@ def test_vista_y_render(clip, tmp_path, capsys):
     info = resumen(salida)
     assert info["video"]["primarios"] == "bt709"
     assert info["audio"][0]["canales"] == 2
+
+
+def test_audio_voces_mezcladas(tmp_path):
+    c = clip_applelog(tmp_path / "mez.mov", seg=3, audio="mezclado")
+    assert any(d.startswith("VOCES MEZCLADAS") for d in revisar(c)["diagnostico"])

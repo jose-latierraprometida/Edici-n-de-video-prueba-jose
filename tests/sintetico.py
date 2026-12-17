@@ -24,6 +24,9 @@ def clip_applelog(ruta: Path, seg: int = 4, ancho: int = 640, alto: int = 360, f
         a = "aevalsrc='0.3*sin(2*PI*220*t)*lt(mod(t,2),1)|0.3*sin(2*PI*330*t)*gte(mod(t,2),1)':s=48000:d=%d" % seg
     elif audio == "duplicado":
         a = "aevalsrc='0.3*sin(2*PI*220*t)|0.3*sin(2*PI*220*t)':s=48000:d=%d" % seg
+    elif audio == "mezclado":  # ambas voces en ambos canales, con poca diferencia de nivel
+        a = ("aevalsrc='0.3*sin(2*PI*220*t)*lt(mod(t,2),1)+0.2*sin(2*PI*330*t)*gte(mod(t,2),1)|"
+             "0.24*sin(2*PI*220*t)*lt(mod(t,2),1)+0.17*sin(2*PI*330*t)*gte(mod(t,2),1)':s=48000:d=%d" % seg)
     else:
         a = "aevalsrc='0.3*sin(2*PI*220*t)':s=48000:d=%d" % seg
     subprocess.run(
