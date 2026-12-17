@@ -233,7 +233,7 @@ def cmd_reel_render(a):
         from .sonido.sonorizar import sonorizar
         final = Path(hecho).with_name(Path(hecho).stem + f"_{a.musica}.mp4")
         hecho = sonorizar(Path(hecho), d, plan, a.musica, final, pista=a.pista, pista_desde=a.pista_desde,
-                          estilo_musica=a.tono, efectos=not a.sin_efectos, nivel_musica=a.nivel_musica)
+                          estilo_musica=a.tono, efectos=a.efectos and not a.sin_efectos, nivel_musica=a.nivel_musica)
     print(hecho)
 
 
@@ -365,7 +365,9 @@ def main(argv=None):
     s.add_argument("--pista", help="canción con licencia para --musica pista")
     s.add_argument("--pista-desde", type=float, default=0.0, help="segundo de la canción donde empezar")
     s.add_argument("--tono", default="emotiva", help="carácter de la música de Hofman: emotiva, esperanza, intima")
-    s.add_argument("--sin-efectos", action="store_true", help="no agregar efectos de sonido")
+    s.add_argument("--efectos", action="store_true",
+                   help="agregar efectos sintéticos (golpe al inicio, brillo en acentos); apagados por defecto")
+    s.add_argument("--sin-efectos", action="store_true", help=argparse.SUPPRESS)  # compatibilidad
     s.add_argument("--nivel-musica", type=float, default=-20,
                    help="nivel de la música de Hofman en dBFS antes de mezclar (más alto = se oye más; antes -27)")
     s.add_argument("--cierre", type=float, nargs="?", const=4.5, help="tarjeta final de N segundos (cierre.txt)")

@@ -3,7 +3,9 @@
 Zooms (estilo medido de los reels de Coloreando Corazones en CapCut, pocos y en momentos clave):
   golpe   sube en 0,47 s con curva suave desde la palabra elegida y se queda hasta el corte;
   empuje  sube parejo (lineal) durante todo el tramo que contiene la frase.
-Se piden en zooms.txt de la carpeta del reel («golpe: sanación», «empuje: en paz»).
+Se piden en zooms.txt de la carpeta del reel («golpe: sanación», «empuje: en paz»), con opciones:
+  «golpe 0.8s 1.2x cine: sanación» = dura 0,8 s, llega a 1,2 y usa la curva cine.
+El zoom se ancla en la cara: ese punto queda quieto, como el zoom de un lente.
 Hasta 1,5 con video 4K; 1,3 con video de menor resolución, para que no se vea borroso.
 `punch` (opcional, --punch 1.15) alterna un zoom fijo por tramo, sin animación.
 """
@@ -107,27 +109,37 @@ def expresion(puntos: list) -> str:
     return expr
 
 
-def _suave(u: str) -> str:
-    """smoothstep de u recortado a 0-1: arranca y frena despacio."""
+def _curva(u: str, tipo: str) -> str:
+    """Curvas de 0 a 1 con u recortado: lineal, suave (smoothstep) o cine (smootherstep,
+    arranca y frena más despacio, como un zoom de lente bien operado)."""
     c = f"clip({u}\\,0\\,1)"
+    if tipo == "lineal":
+        return c
+    if tipo == "cine":
+        return f"({c}*{c}*{c}*({c}*({c}*6-15)+10))"
     return f"({c}*{c}*(3-2*{c}))"
 
 
-def expresion_zoom(e: dict, altura_ojos: float = 0.40) -> dict:
-    """Esquinas del rectángulo a ampliar (en el cuadro 1080x1920), como expresiones por fotograma."""
+def expresion_zoom(e: dict) -> dict:
+    """Esquinas del rectángulo a ampliar (en el cuadro 1080x1920), como expresiones por fotograma.
+
+    El zoom se ancla en la cara: ese punto queda quieto en pantalla y todo lo demás se acerca
+    hacia él, como el zoom de un lente. (Antes se recortaba contra el borde de arriba y el
+    recorrido se torcía a mitad de camino.)
+    """
     ev = e["evento"]
     fps = e.get("fps", 30.0)
     dur = max(e.get("duracion", 0.0), 1e-3)
     t = f"(in/{fps})"
     if ev["tipo"] == "empuje":
-        curva = f"clip({t}/{dur:.3f}\\,0\\,1)"
+        curva = _curva(f"{t}/{dur:.3f}", ev.get("curva", "lineal"))
     else:
-        curva = _suave(f"({t}-{ev['t']:.3f})/{GOLPE}")
+        curva = _curva(f"({t}-{ev['t']:.3f})/{ev.get('dur', GOLPE):.3f}", ev.get("curva", "suave"))
     z = f"(1+{ev['zoom'] - 1:.4f}*{curva})"
     fx, fy = e.get("foco", (0.5, 0.4))
+    izq = f"({fx}*W*(1-1/{z}))"
+    arr = f"({fy}*H*(1-1/{z}))"
     w, h = f"(W/{z})", f"(H/{z})"
-    izq = f"clip({fx}*W-{w}/2\\,0\\,W-{w})"
-    arr = f"clip({fy}*H-{altura_ojos}*{h}\\,0\\,H-{h})"
     return {"x0": izq, "y0": arr, "x1": f"{izq}+{w}", "y1": arr,
             "x2": izq, "y2": f"{arr}+{h}", "x3": f"{izq}+{w}", "y3": f"{arr}+{h}"}
 
@@ -153,11 +165,24 @@ def leer_zooms(ruta) -> list[dict]:
         l = l.split("#", 1)[0].strip()
         if not l:
             continue
-        tipo, _, frase = l.partition(":")
-        tipo = tipo.strip().lower()
+        cabeza, _, frase = l.partition(":")
+        partes = cabeza.split()
+        tipo = partes[0].lower() if partes else ""
         if tipo not in ("golpe", "empuje") or not frase.strip():
-            raise SystemExit(f"{ruta}:{n}: usa «golpe: frase» o «empuje: frase»")
-        out.append({"tipo": tipo, "frase": frase.strip()})
+            raise SystemExit(f"{ruta}:{n}: usa «golpe: frase» o «empuje: frase» "
+                             "(opcional: «golpe 0.8s 1.2x cine: frase»)")
+        z = {"tipo": tipo, "frase": frase.strip()}
+        for x in partes[1:]:
+            x = x.lower()
+            if x.endswith("s"):
+                z["dur"] = float(x[:-1])
+            elif x.endswith("x"):
+                z["zoom"] = float(x[:-1])
+            elif x in ("lineal", "suave", "cine"):
+                z["curva"] = x
+            else:
+                raise SystemExit(f"{ruta}:{n}: no entiendo «{x}» (usa 0.8s, 1.2x, lineal, suave o cine)")
+        out.append(z)
     return out
 
 
@@ -179,5 +204,7 @@ def ubicar_zooms(zooms: list[dict], palabras: list[dict], tramos: list[dict], zo
             continue
         t0 = palabras[i]["inicio"]
         k = max(j for j, a in enumerate(inicios) if a <= t0 + 1e-6)
-        eventos[k] = {"tipo": z["tipo"], "t": round(t0 - inicios[k], 3), "zoom": zoom}
+        ev = {"tipo": z["tipo"], "t": round(t0 - inicios[k], 3), "zoom": min(z.get("zoom", zoom), zoom)}
+        ev.update({c: z[c] for c in ("dur", "curva") if c in z})
+        eventos[k] = ev
     return eventos
