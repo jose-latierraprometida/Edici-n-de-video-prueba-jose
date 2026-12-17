@@ -26,12 +26,25 @@ def _info(video: Path) -> dict:
     return resumen(video)
 
 
-def cortes(video: Path, umbral: float = 0.3) -> list[float]:
-    """Segundos donde cambia el plano (detector de escena de ffmpeg)."""
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(video), "-an", "-vf",
-                        f"scale={ANCHO}:-2,select='gt(scene,{umbral})',showinfo", "-f", "null", "-"],
-                       capture_output=True, text=True)
-    return [round(float(x), 3) for x in re.findall(r"pts_time:([\d.]+)", r.stderr)]
+def cortes(video: Path, umbral: float = 4.0) -> list[float]:
+    """Segundos donde cambia el plano. Busca saltos bruscos entre fotogramas seguidos comparados
+    con su vecindario: así también encuentra los «jump cuts» (mismo fondo, la persona salta),
+    que el detector de escena de ffmpeg no ve."""
+    info = _info(video)
+    fps = float(info["video"].get("fps") or 30)
+    previo, difs = None, []
+    for f in _fotogramas(video, fps):
+        g = f.astype(np.float32)  # los tres canales: rojo→azul de igual luz también es un corte
+        difs.append(0.0 if previo is None else float(np.abs(g - previo).mean()))
+        previo = g
+    d = np.array(difs)
+    out = []
+    for i in range(1, len(d)):
+        vecinos = np.concatenate([d[max(1, i - 8):i], d[i + 1:i + 9]])
+        base = np.median(vecinos) if len(vecinos) else 0
+        if d[i] > 3.0 and d[i] > umbral * max(base, 0.5) and d[i] == d[max(1, i - 2):i + 3].max():
+            out.append(round(i / fps, 3))
+    return out
 
 
 def ritmo(tiempos: list[float], duracion: float) -> dict:
@@ -63,7 +76,7 @@ def _fotogramas(video: Path, fps: float):
 
 
 def movimiento(video: Path, fps: float = 10) -> dict:
-    """Flujo óptico: magnitud media (en % del ancho por segundo) y parte radial (zoom)."""
+    """Movimiento de cámara por flujo óptico: magnitud (en % del ancho por segundo) y parte radial (zoom)."""
     import cv2
     previo, mags, zooms = None, [], []
     for f in _fotogramas(video, fps):
@@ -73,12 +86,15 @@ def movimiento(video: Path, fps: float = 10) -> dict:
             h, w = g.shape
             m = np.linalg.norm(flujo, axis=2)
             if np.median(m) < w * 0.08:  # un corte no es movimiento
+                # movimiento de CÁMARA: solo el marco exterior (el centro suele ser la persona,
+                # que se mueve al hablar aunque la cámara esté quieta); mediana para ignorar hojas al viento
                 yy, xx = np.mgrid[0:h, 0:w]
+                borde = (np.abs(xx - w / 2) > w * 0.3) | (np.abs(yy - h / 2) > h * 0.3)
                 rx, ry = xx - w / 2, yy - h / 2
                 n = np.sqrt(rx ** 2 + ry ** 2) + 1e-6
                 radial = (flujo[..., 0] * rx + flujo[..., 1] * ry) / n
-                mags.append(float(m.mean()) / w * 100 * fps)
-                zooms.append(float(radial.mean()) / w * 100 * fps)
+                mags.append(float(np.median(m[borde])) / w * 100 * fps)
+                zooms.append(float(np.median(radial[borde])) / w * 100 * fps)
         previo = g
     if not mags:
         return {}
