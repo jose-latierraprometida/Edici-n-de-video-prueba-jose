@@ -10,7 +10,7 @@ const useFuentes = (fuentes: ArchivoFuente[]) => {
   useEffect(() => {
     Promise.all(
       fuentes.map(async (f) => {
-        const ff = new FontFace(f.familia, `url(${staticFile(f.archivo)}) format("woff2")`, {
+        const ff = new FontFace(f.familia, `url(${staticFile(f.archivo)})`, {
           weight: f.peso,
         });
         document.fonts.add(await ff.load());
@@ -37,6 +37,12 @@ export const Subtitulos: React.FC<PropsSubtitulos> = ({ estilo, grupos, fuentes 
   const escalaGrupo = interpolate(entrada, [0, 1], [0.82, 1]);
   const opacidad = interpolate(entrada, [0, 0.4], [0, 1], { extrapolateRight: "clamp" });
 
+  const ac = Boolean(grupo.acento);
+  const fuente = ac ? estilo.acento_fuente : estilo.fuente;
+  const peso = ac ? estilo.acento_peso : estilo.peso;
+  const tamano = estilo.tamano * (ac ? estilo.acento_escala : 1);
+  const mayus = ac ? estilo.acento_mayusculas : estilo.mayusculas;
+  const colorAcento = estilo.acento_color || estilo.color_activo;
   const sombra = estilo.sombra
     ? "0 2px 4px rgba(0,0,0,0.55), 0 6px 22px rgba(0,0,0,0.5)"
     : "none";
@@ -53,11 +59,11 @@ export const Subtitulos: React.FC<PropsSubtitulos> = ({ estilo, grupos, fuentes 
           display: "flex",
           flexWrap: "wrap",
           justifyContent: "center",
-          gap: `${0.12 * estilo.tamano * escala}px ${0.24 * estilo.tamano * escala}px`,
+          gap: `${0.12 * tamano * escala}px ${0.24 * tamano * escala}px`,
           padding: `0 ${70 * escala}px`,
-          fontFamily: `"${estilo.fuente}", sans-serif`,
-          fontWeight: estilo.peso,
-          fontSize: estilo.tamano * escala,
+          fontFamily: `"${fuente}", sans-serif`,
+          fontWeight: peso,
+          fontSize: tamano * escala,
           lineHeight: 1.05,
           letterSpacing: "-0.01em",
           textAlign: "center",
@@ -66,7 +72,16 @@ export const Subtitulos: React.FC<PropsSubtitulos> = ({ estilo, grupos, fuentes 
         {grupo.palabras.map((p, i) => {
           const activa = t >= p.inicio && t < Math.max(p.fin, p.inicio + 0.12);
           const dicha = t >= p.inicio;
-          const texto = estilo.mayusculas ? p.texto.toUpperCase() : p.texto;
+          const texto = mayus ? p.texto.toUpperCase() : p.texto;
+          if (ac) {
+            // acento: toda la frase en la tipografía de acento, sin caja, con el color de acento
+            return (
+              <span key={i} style={{ color: colorAcento, textShadow: sombra, display: "inline-block",
+                opacity: dicha ? 1 : 0.9 }}>
+                {texto}
+              </span>
+            );
+          }
           return (
             <span
               key={i}

@@ -12,6 +12,7 @@ const ejemplo: PropsSubtitulos = {
   estilo: {
     fuente: "Archivo", peso: 800, tamano: 92, color: "#FFFFFF", color_activo: "#F4D3B4", fondo_activo: "",
     borde_color: "#1A0A0E", borde: 0, sombra: true, posicion_y: 0.68, mayusculas: false, animacion: "pop",
+    acento_fuente: "Archivo", acento_peso: 900, acento_color: "", acento_escala: 1.35, acento_mayusculas: true,
   },
   grupos: [
     { inicio: 0, fin: 1.4, palabras: [

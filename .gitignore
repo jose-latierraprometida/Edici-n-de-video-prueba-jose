@@ -12,3 +12,6 @@ __pycache__/
 remotion/node_modules/
 remotion/public/fuentes/
 remotion/out/
+# Fuentes con licencia de cada marca: nunca al repositorio (es público)
+proyectos/*/fuentes/*
+!proyectos/*/fuentes/LEEME.md

@@ -5,6 +5,7 @@ look = "asolaz"
 [tipografia]
 titulos = "Archivo"
 cuerpo = "Archivo"
+acento = "Stinger"   # palabras o frases de énfasis. Archivo en proyectos/asolaz/fuentes/ (no está en Google Fonts)
 
 [colores]
 borgona = "#8A1024"
@@ -30,3 +31,7 @@ posicion_y = 0.70
 mayusculas = false
 animacion = "pop"
 max_palabras = 3
+# Acentos (frases en acentos.txt de cada reel): Stinger en durazno, más grande
+acento_color = "#F4D3B4"
+acento_escala = 1.4
+acento_mayusculas = false

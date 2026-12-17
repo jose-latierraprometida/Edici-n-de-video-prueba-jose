@@ -6,6 +6,7 @@ El estilo sale de la sección [subtitulos] de proyectos/<p>/marca.toml.
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -20,7 +21,11 @@ ESTILO_BASE = {
     "mayusculas": False, "animacion": "pop",
     # agrupación
     "max_palabras": 3, "max_letras": 18, "pausa_corte": 0.35,
+    # acentos: palabras o frases de énfasis con la tipografía de acento de la marca
+    "acento_fuente": "", "acento_peso": 400, "acento_color": "", "acento_escala": 1.35, "acento_mayusculas": True,
 }
+
+EXT_FUENTES = (".otf", ".ttf", ".woff2", ".woff")
 
 
 def estilo_de(proyecto: Proyecto) -> dict:
@@ -28,8 +33,38 @@ def estilo_de(proyecto: Proyecto) -> dict:
     tipo = proyecto.marca.get("tipografia", {})
     if tipo.get("titulos"):
         e["fuente"] = tipo["titulos"]
+    if tipo.get("acento"):
+        e["acento_fuente"] = tipo["acento"]
     e.update(proyecto.marca.get("subtitulos", {}))
+    e["_carpeta_fuentes"] = str(proyecto.carpeta / "fuentes") if proyecto.carpeta else ""
     return e
+
+
+def _clave(t: str) -> str:
+    return re.sub(r"[^\wáéíóúüñ]", "", t.lower())
+
+
+def leer_acentos(ruta: Path) -> list[list[str]]:
+    """acentos.txt: una palabra o frase por línea (las elige Claude o Jose)."""
+    if not ruta.exists():
+        return []
+    return [[_clave(x) for x in l.split()] for l in ruta.read_text(encoding="utf-8").splitlines()
+            if l.strip() and not l.startswith("#")]
+
+
+def marcar_acentos(palabras: list[dict], acentos: list[list[str]]) -> list[dict]:
+    """Marca con «acento»: n las palabras que forman cada frase de acento (n distingue frases seguidas)."""
+    claves = [_clave(w["texto"]) for w in palabras]
+    n = 0
+    for frase in acentos:
+        if not frase:
+            continue
+        for i in range(len(palabras) - len(frase) + 1):
+            if claves[i:i + len(frase)] == frase and all("acento" not in palabras[i + k] for k in range(len(frase))):
+                n += 1
+                for k in range(len(frase)):
+                    palabras[i + k]["acento"] = n
+    return palabras
 
 
 def palabras_en_salida(palabras: list[dict], tramos: list[dict]) -> list[dict]:
@@ -50,6 +85,12 @@ def palabras_en_salida(palabras: list[dict], tramos: list[dict]) -> list[dict]:
 def agrupar(palabras: list[dict], max_palabras=3, max_letras=18, pausa_corte=0.35, duracion=None) -> list[dict]:
     grupos, actual = [], []
     for i, w in enumerate(palabras):
+        if actual and actual[-1].get("acento") != w.get("acento"):
+            grupos.append(actual)  # una frase de acento va sola en pantalla
+            actual = []
+        if actual and w.get("acento"):
+            actual.append(w)
+            continue
         if actual:
             letras = sum(len(x["texto"]) + 1 for x in actual) + len(w["texto"])
             pausa = w["inicio"] - actual[-1]["fin"]
@@ -67,7 +108,9 @@ def agrupar(palabras: list[dict], max_palabras=3, max_letras=18, pausa_corte=0.3
             fin = min(fin, grupos[i + 1][0]["inicio"])
         if duracion:
             fin = min(fin, duracion)
-        out.append({"inicio": g[0]["inicio"], "fin": round(max(fin, g[-1]["fin"]), 3), "palabras": g})
+        out.append({"inicio": g[0]["inicio"], "fin": round(max(fin, g[-1]["fin"]), 3),
+                    "acento": bool(g[0].get("acento")),
+                    "palabras": [{k: w[k] for k in ("texto", "inicio", "fin")} for w in g]})
     return out
 
 
@@ -88,11 +131,36 @@ def _preparar_remotion():
         subprocess.run(["npm", "install", "--no-audit", "--no-fund"], cwd=REMOTION, check=True)
 
 
-def _fuentes_publicas(familia: str) -> list[dict]:
-    from ..fuentes import descargar
+def _buscar_local(familia: str, carpeta: str) -> list[Path]:
+    """Archivos de fuente del proyecto (proyectos/<p>/fuentes/) cuyo nombre empieza por la familia."""
+    if not carpeta or not Path(carpeta).is_dir():
+        return []
+    clave = familia.lower().replace(" ", "").replace("_", "").replace("-", "")
+    return sorted(p for p in Path(carpeta).iterdir() if p.suffix.lower() in EXT_FUENTES
+                  and p.stem.lower().replace(" ", "").replace("_", "").replace("-", "").startswith(clave))
+
+
+def _fuentes_publicas(familia: str, carpeta_proyecto: str = "") -> list[dict]:
     destino = REMOTION / "public" / "fuentes"
     destino.mkdir(parents=True, exist_ok=True)
-    archivos = descargar(familia)
+    locales = _buscar_local(familia, carpeta_proyecto)
+    if locales:
+        out = []
+        for f in locales:
+            shutil.copy(f, destino / f.name)
+            # el peso se deduce del nombre del archivo (Bold, Black…); si no dice, «normal»
+            n = f.stem.lower()
+            peso = next((v for k, v in (("thin", 100), ("extralight", 200), ("light", 300), ("medium", 500),
+                                        ("semibold", 600), ("extrabold", 800), ("black", 900), ("heavy", 900),
+                                        ("bold", 700)) if k in n), 400)
+            out.append({"familia": familia, "peso": str(peso), "archivo": f"fuentes/{f.name}"})
+        return out
+    from ..fuentes import descargar
+    try:
+        archivos = descargar(familia)
+    except SystemExit:
+        raise SystemExit(f"No encuentro la fuente «{familia}». Pon el archivo (.otf, .ttf o .woff2) en "
+                         f"{carpeta_proyecto or 'proyectos/<proyecto>/fuentes/'}")
     # Google sirve fuentes variables: el mismo archivo para todos los pesos. Se registra una vez con todo el rango.
     por_hash: dict[str, list] = {}
     for f in archivos:
@@ -111,11 +179,20 @@ def renderizar_capa(grupos: list[dict], estilo: dict, ancho: int, alto: int, fps
                     duracion: float, salida: Path) -> Path:
     """Capa transparente (ProRes 4444 con alfa) con los subtítulos."""
     _preparar_remotion()
+    fuentes = _fuentes_publicas(estilo["fuente"], estilo.get("_carpeta_fuentes", ""))
+    hay_acentos = any(g.get("acento") for g in grupos)
+    if hay_acentos:
+        if not estilo.get("acento_fuente"):
+            raise SystemExit("Hay acentos pero la marca no tiene tipografía de acento: añade "
+                             "acento = \"Nombre\" en [tipografia] de marca.toml.")
+        fuentes += _fuentes_publicas(estilo["acento_fuente"], estilo.get("_carpeta_fuentes", ""))
     props = {
-        "fuentes": _fuentes_publicas(estilo["fuente"]),
+        "fuentes": fuentes,
         "ancho": ancho, "alto": alto, "fps": fps, "duracion_s": duracion,
         "estilo": {k: estilo[k] for k in ("fuente", "peso", "tamano", "color", "color_activo", "fondo_activo",
-                                          "borde_color", "borde", "sombra", "posicion_y", "mayusculas", "animacion")},
+                                          "borde_color", "borde", "sombra", "posicion_y", "mayusculas", "animacion",
+                                          "acento_fuente", "acento_peso", "acento_color", "acento_escala",
+                                          "acento_mayusculas")},
         "grupos": grupos,
     }
     salida.parent.mkdir(parents=True, exist_ok=True)

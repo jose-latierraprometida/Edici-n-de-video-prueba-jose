@@ -16,6 +16,7 @@ description: Editar un reel con Hofman: transcribir, quitar silencios, muletilla
    - `--punch 1.2` para zooms más marcados entre cortes; `--punch 1` sin zoom.
    - Sin `--vertical`, conserva el formato original.
    - **Subtítulos:** añade `--subtitulos`. Grupos de 2 a 3 palabras con la palabra activa resaltada, con el estilo de `[subtitulos]` en `proyectos/P/marca.toml`. Antes, revisa en la transcripción que las palabras estén bien escritas (nombres propios, marcas) y corrige `transcripcion.json` si hace falta. Los grupos quedan en `subtitulos.json`.
+   - **Acentos:** cada marca tiene una tipografía normal y otra de acento (`[tipografia] acento` en marca.toml; A solaz: Stinger). Propón a Jose 1 a 3 frases de énfasis por reel (la idea central, un remate, una cifra) y, con su visto bueno, escríbelas en `acentos.txt` de la carpeta del reel, una por línea, tal como se dicen. Salen solas en pantalla, más grandes y con la fuente de acento. Si la fuente no está en Google Fonts, el archivo va en `proyectos/P/fuentes/` (no se sube a GitHub).
 6. **Final:** con su visto bueno, `hofman --proyecto P reel render VIDEO --vertical --subtitulos`.
 
 ## Conversaciones largas (podcast, entrevistas)

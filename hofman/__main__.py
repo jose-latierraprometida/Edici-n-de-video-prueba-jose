@@ -218,6 +218,8 @@ def _capa_subtitulos(video, d, plan, info, a):
     estilo = st.estilo_de(proy.cargar(a.proyecto))
     duracion = sum(t["fin"] - t["inicio"] for t in plan["tramos"])
     palabras = st.palabras_en_salida(trans["palabras"], plan["tramos"])
+    acentos = st.leer_acentos(d / "acentos.txt")
+    st.marcar_acentos(palabras, acentos)
     grupos = st.agrupar(palabras, estilo["max_palabras"], estilo["max_letras"], estilo["pausa_corte"], duracion)
     (d / "subtitulos.json").write_text(json.dumps(grupos, ensure_ascii=False, indent=1), encoding="utf-8")
     w, h = (int(n) for n in info["video"]["resolucion"].split("x"))
@@ -231,7 +233,9 @@ def _capa_subtitulos(video, d, plan, info, a):
     base = 1080 if h > w else 1920
     lw, lh = base, round(base * h / w / 2) * 2
     fps = round(info["video"].get("fps") or 30, 3)
-    print(f"Subtítulos: {len(grupos)} grupos, fuente {estilo['fuente']}. Dibujando con Remotion…")
+    n_ac = sum(g["acento"] for g in grupos)
+    print(f"Subtítulos: {len(grupos)} grupos ({n_ac} de acento), fuente {estilo['fuente']}"
+          + (f" + {estilo['acento_fuente']}" if n_ac else "") + ". Dibujando con Remotion…")
     capa = st.renderizar_capa(grupos, estilo, lw, lh, fps, duracion, d / f"subs_{lw}x{lh}.mov")
     return capa, (w, h)
 

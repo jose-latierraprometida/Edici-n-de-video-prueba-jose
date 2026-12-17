@@ -31,3 +31,17 @@ def test_estilo_de_la_marca():
     e = estilo_de(proyecto.cargar("asolaz"))
     assert e["fuente"] == "Archivo" and e["fondo_activo"] == "#8A1024"
     assert estilo_de(proyecto.cargar(None))["fuente"] == "Archivo"
+
+
+def test_frase_de_acento_va_sola():
+    from hofman.reels.subtitulos import marcar_acentos
+    ws = [W("esto", 0, .2), W("es", .25, .4), W("lo", .45, .5), W("más", .55, .7), W("importante.", .75, 1.1),
+          W("de", 1.15, 1.2), W("verdad", 1.25, 1.5)]
+    marcar_acentos(ws, [["lo", "más", "importante"]])
+    gs = agrupar(ws)
+    assert [(" ".join(w["texto"] for w in g["palabras"]), g["acento"]) for g in gs] == [
+        ("esto es", False), ("lo más importante.", True), ("de verdad", False)]
+
+
+def test_asolaz_usa_stinger_de_acento():
+    assert estilo_de(proyecto.cargar("asolaz"))["acento_fuente"] == "Stinger"

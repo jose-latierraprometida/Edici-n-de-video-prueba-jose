@@ -1,5 +1,5 @@
 export type Palabra = { texto: string; inicio: number; fin: number };
-export type Grupo = { inicio: number; fin: number; palabras: Palabra[] };
+export type Grupo = { inicio: number; fin: number; acento?: boolean; palabras: Palabra[] };
 
 export type EstiloSubtitulos = {
   fuente: string;          // familia de Google Fonts, ej. "Archivo"
@@ -14,6 +14,11 @@ export type EstiloSubtitulos = {
   posicion_y: number;      // 0 arriba, 1 abajo (centro del texto)
   mayusculas: boolean;
   animacion: "pop" | "ninguna";
+  acento_fuente: string;   // tipografía de acento de la marca
+  acento_peso: number;
+  acento_color: string;    // "" = color_activo
+  acento_escala: number;   // tamaño respecto al normal
+  acento_mayusculas: boolean;
 };
 
 export type ArchivoFuente = { familia: string; peso: string; archivo: string }; // archivo: ruta dentro de public/
