@@ -3,6 +3,8 @@ import { Composition } from "remotion";
 import { Subtitulos } from "./Subtitulos";
 import { Cierre } from "./Cierre";
 import type { PropsCierre, PropsSubtitulos } from "./tipos";
+import { CATALOGO } from "./mg";
+import { POR_DEFECTO } from "./mg/comun";
 
 const ejemplo: PropsSubtitulos = {
   fuentes: [],
@@ -68,5 +70,21 @@ export const Raiz: React.FC = () => (
       durationInFrames: Math.max(1, Math.ceil(props.duracion_s * props.fps)),
     })}
   />
+
+  {Object.entries(CATALOGO).map(([id, x]) => (
+    <Composition
+      key={id}
+      id={id}
+      component={x.componente as React.FC<any>}
+      defaultProps={{ ...POR_DEFECTO, ...x.ejemplo } as any}
+      width={1080}
+      height={1920}
+      fps={30}
+      durationInFrames={90}
+      calculateMetadata={({ props }: { props: any }) => ({
+        durationInFrames: Math.max(1, Math.ceil((props.duracion_s ?? 3) * 30)),
+      })}
+    />
+  ))}
   </>
 );
