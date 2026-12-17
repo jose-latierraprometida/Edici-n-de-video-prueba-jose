@@ -4,8 +4,8 @@ nombre = "Coloreando Corazones"
 look = "old-money"
 
 [tipografia]
-titulos = "Playfair Display"
-cuerpo = "Playfair Display"
+titulos = "Google Sans"   # pedido de Jose (17-dic-2026), antes Playfair Display
+cuerpo = "Google Sans"
 acento = "Pinyon Script"
 
 [colores]
@@ -20,6 +20,7 @@ negro = "#141414"
 [subtitulos]
 estilo = "old-money"   # estilos/old-money.toml; lo de abajo lo ajusta para la marca
 color_activo = "#EBC9A8"
+tamano = 70          # Google Sans se ve más grande que Playfair a igual tamaño
 
 # Tarjeta final por defecto (cada reel puede tener su propio cierre.txt)
 [cierre]

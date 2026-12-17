@@ -29,14 +29,14 @@ def _pista_a_medida(pista: Path, duracion: float, salida: Path, desde: float = 0
     fin = 2.5
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", str(desde), "-t", f"{duracion:.3f}", "-i", str(pista),
                     "-af", f"aformat=channel_layouts=stereo,aresample={SR},afade=t=in:d=0.4,"
-                    f"afade=t=out:st={max(duracion - fin, 0):.3f}:d={fin},loudnorm=I=-27:TP=-6",
+                    f"afade=t=out:st={max(duracion - fin, 0):.3f}:d={fin},loudnorm=I=-20:TP=-4",
                     str(salida)], check=True)
     return salida
 
 
 def sonorizar(video: Path, carpeta: Path, plan: dict, modo: str, salida: Path,
               pista: Path | None = None, pista_desde: float = 0.0, estilo_musica: str = "emotiva",
-              efectos: bool = True) -> Path:
+              efectos: bool = True, nivel_musica: float = -20) -> Path:
     if modo not in MODOS:
         raise SystemExit(f"Modo de música desconocido: {modo}. Opciones: {', '.join(MODOS)}")
     dur = _duracion(video)
@@ -46,7 +46,7 @@ def sonorizar(video: Path, carpeta: Path, plan: dict, modo: str, salida: Path,
     acentos = [g["inicio"] for g in grupos if g.get("acento")]
     musica = sfx = None
     if modo == "hofman":
-        m = mu.a_rms(mu.componer(dur, partes, estilo=estilo_musica), -27)
+        m = mu.a_rms(mu.componer(dur, partes, estilo=estilo_musica), nivel_musica)
         musica = mu.guardar_wav(m, carpeta / "musica.wav")
     elif modo == "pista":
         if not pista:

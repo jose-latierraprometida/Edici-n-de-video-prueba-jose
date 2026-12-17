@@ -19,7 +19,7 @@ def mezclar(video: Path, musica: Path | None, efectos: Path | None, salida: Path
     if musica:
         cmd += ["-i", str(musica)]
         partes.append(f"[{k}:a]volume={nivel_musica}[m0];"
-                      "[m0][sc]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=600:makeup=1[m]")
+                      "[m0][sc]sidechaincompress=threshold=0.05:ratio=2.5:attack=60:release=800:makeup=1[m]")
         entradas.append("[m]"); pesos.append("1"); k += 1
     else:
         partes[0] = partes[0].replace(",asplit=2[voz][sc]", "[voz]")
