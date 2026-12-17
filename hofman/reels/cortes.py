@@ -162,8 +162,11 @@ def planificar(palabras: list[dict], mapa: MapaEnergia | None = None, *, aire: f
     for g in frases(palabras):
         f = _contiene(" ".join(normal(palabras[i]["texto"]) for i in g), AL_CAMAROGRAFO)
         # una palabra suelta («quedó», «espera») solo cuenta en frases cortas: «¿quedó?», «espera, espera»
-        if f and len(f.split()) == 1 and len(g) > 4:
-            f = None
+        if f and len(f.split()) == 1:
+            primera = normal(palabras[g[0]]["texto"])
+            pregunta = palabras[g[-1]]["texto"].rstrip().endswith("?")
+            if len(g) > 4 or not (primera == normal(f) or pregunta):
+                f = None
         if f:
             quitar(g, f"hablando al camarógrafo («{f}»)")
 

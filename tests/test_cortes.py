@@ -80,3 +80,8 @@ def test_corte_sin_repeticion_usa_la_pausa():
 def test_palabra_suelta_en_frase_normal_no_se_quita():
     ws = frase("espera a ver lo que pasa después del cambio.", 0)
     assert textos(planificar(ws)) == "espera a ver lo que pasa después del cambio."
+
+
+def test_pregunta_corta_al_camarografo_si_se_quita():
+    ws = frase("lo primero es ahorrar.", 0) + frase("¿quedó?", 2) + frase("lo segundo es invertir.", 4)
+    assert textos(planificar(ws)) == "lo primero es ahorrar. lo segundo es invertir."
