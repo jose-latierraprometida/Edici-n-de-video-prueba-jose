@@ -21,7 +21,7 @@ def cadena_color(luts: list[Path], matriz: str | None, rango: str | None) -> str
 
 
 def _salida_yuv() -> str:
-    return "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le"
+    return "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv"
 
 
 def codificador() -> list[str]:

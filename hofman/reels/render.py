@@ -78,11 +78,11 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
         w, h = tam_salida
         partes.append(f"[{idx_capa}:v]scale={w}:{h},format=yuva444p10le[sub];{fuente}[sub]overlay=0:0:format=auto:shortest=0:eof_action=pass[vs]")
         fuente = "[vs]"
-    partes.append(f"{fuente}scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le[vo]")
+    partes.append(f"{fuente}scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vo]")
     enc = (["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p"] if borrador
            else codificador())
     if borrador:
-        partes[-1] = f"{fuente}scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[vo]"
+        partes[-1] = f"{fuente}scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vo]"
     salida.parent.mkdir(parents=True, exist_ok=True)
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *entradas,
            "-filter_complex", ";".join(partes), "-map", "[vo]", "-map", "[ac]", *enc,
