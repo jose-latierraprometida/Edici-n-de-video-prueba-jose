@@ -58,7 +58,7 @@ def test_encuadre_vertical_y_punch():
     from hofman.reels.encuadre import planificar_encuadre, expresion
     tramos = [{"inicio": 0, "fin": 2}, {"inicio": 3, "fin": 5}]
     muestras = [{"t": t / 2, "caras": [{"x": 0.7, "y": 0.4, "w": 0.1, "h": 0.2, "conf": 0.9}]} for t in range(12)]
-    e = planificar_encuadre(tramos, muestras, 3840, 2160)
+    e = planificar_encuadre(tramos, muestras, 3840, 2160, punch=1.15)
     assert (e[0]["ancho"], e[0]["alto"]) == (1214, 2160) and e[1]["zoom"] == 1.15
     centro = e[0]["x"][0][1] + e[0]["ancho"] / 2
     assert abs(centro - 0.7 * 3840) < 5

@@ -206,8 +206,18 @@ def cmd_reel_render(a):
         w, h = (int(n) for n in info["video"]["resolucion"].split("x"))
         if abs(info["video"].get("rotacion") or 0) in (90, 270):
             w, h = h, w
+        from .reels.encuadre import leer_zooms, ubicar_zooms
+        eventos = {}
+        zooms = leer_zooms(d / "zooms.txt")
+        if zooms:
+            from .reels.subtitulos import palabras_en_salida
+            trans = json.loads((d / "transcripcion.json").read_text(encoding="utf-8"))
+            zoom_max = 1.5 if min(w, h) >= 2160 else 1.3  # más allá, un video 1080p se ve borroso
+            eventos = ubicar_zooms(zooms, palabras_en_salida(trans["palabras"], plan["tramos"]),
+                                   plan["tramos"], zoom_max)
+            print(f"Zooms: {len(eventos)} ({', '.join(z['tipo'] for z in eventos.values())}), hasta {zoom_max}")
         encuadres = planificar_encuadre(plan["tramos"], muestras, w, h, punch=a.punch,
-                                        fps=round(info["video"].get("fps") or 30, 3))
+                                        fps=round(info["video"].get("fps") or 30, 3), eventos=eventos)
         (d / "encuadre.json").write_text(json.dumps(encuadres, indent=1))
     capa = tam = None
     if a.subtitulos:
@@ -360,7 +370,8 @@ def main(argv=None):
                    help="nivel de la música de Hofman en dBFS antes de mezclar (más alto = se oye más; antes -27)")
     s.add_argument("--cierre", type=float, nargs="?", const=4.5, help="tarjeta final de N segundos (cierre.txt)")
     s.add_argument("--estilo", help="estilo de subtítulos de estilos/ (p. ej. old-money); por defecto, el de la marca")
-    s.add_argument("--punch", type=float, default=1.15, help="zoom de los tramos alternos (1 = sin zoom)")
+    s.add_argument("--punch", type=float, default=1.0,
+                   help="zoom fijo en tramos alternos (1 = sin zoom). Los zooms animados van en zooms.txt")
     s.set_defaults(f=cmd_reel_render)
 
     a = p.parse_args(argv)
