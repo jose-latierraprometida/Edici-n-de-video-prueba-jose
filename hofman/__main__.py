@@ -206,18 +206,22 @@ def cmd_reel_render(a):
         w, h = (int(n) for n in info["video"]["resolucion"].split("x"))
         if abs(info["video"].get("rotacion") or 0) in (90, 270):
             w, h = h, w
-        from .reels.encuadre import leer_zooms, ubicar_zooms
+        from .reels.encuadre import leer_zooms, respira_de, ubicar_zooms
         eventos = {}
         zooms = leer_zooms(d / "zooms.txt")
-        if zooms:
+        respira = respira_de(zooms)
+        if respira:
+            print(f"Respira: zoom lento 1,0-{respira['zoom']} en ciclos de {respira['periodo']:.0f} s")
+        if any(z["tipo"] != "respira" for z in zooms):
             from .reels.subtitulos import palabras_en_salida
             trans = json.loads((d / "transcripcion.json").read_text(encoding="utf-8"))
             zoom_max = 1.5 if min(w, h) >= 2160 else 1.3  # más allá, un video 1080p se ve borroso
             eventos = ubicar_zooms(zooms, palabras_en_salida(trans["palabras"], plan["tramos"]),
                                    plan["tramos"], zoom_max)
-            print(f"Zooms: {len(eventos)} ({', '.join(z['tipo'] for z in eventos.values())}), hasta {zoom_max}")
+            print(f"Zooms: {len(eventos)} ({', '.join(z.get('alias', z['tipo']) for z in eventos.values())})")
         encuadres = planificar_encuadre(plan["tramos"], muestras, w, h, punch=a.punch,
-                                        fps=round(info["video"].get("fps") or 30, 3), eventos=eventos)
+                                        fps=round(info["video"].get("fps") or 30, 3), eventos=eventos,
+                                        respira=respira)
         (d / "encuadre.json").write_text(json.dumps(encuadres, indent=1))
     capa = tam = None
     if a.subtitulos:

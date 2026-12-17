@@ -1,12 +1,18 @@
-"""Encuadre vertical 9:16: sigue la cara; la imagen queda quieta salvo en los zooms pedidos.
+"""Encuadre vertical 9:16: sigue la cara, con tres tipos de zoom (reglas de Jose, 17-dic-2026).
 
-Zooms (estilo medido de los reels de Coloreando Corazones en CapCut, pocos y en momentos clave):
-  golpe   sube en 0,47 s con curva suave desde la palabra elegida y se queda hasta el corte;
-  empuje  sube parejo (lineal) durante todo el tramo que contiene la frase.
-Se piden en zooms.txt de la carpeta del reel («golpe: sanación», «empuje: en paz»), con opciones:
-  «golpe 0.8s 1.2x cine: sanación» = dura 0,8 s, llega a 1,2 y usa la curva cine.
-El zoom se ancla en la cara: ese punto queda quieto, como el zoom de un lente.
-Hasta 1,5 con video 4K; 1,3 con video de menor resolución, para que no se vea borroso.
+  A · cúspide  golpe rápido: sube en 0,47 s hasta 1,3 (curva suave) desde la palabra y se queda
+               hasta el corte. Para los momentos de mayor punch.
+  B · impacto  golpe lento de cine: 1,2 s hasta 1,2 (curva cine). Impacto secundario.
+  C · respira  zoom in y zoom out muy lentos durante todo el reel (1,0 a 1,1 en ciclos de 16 s),
+               continuo a través de los cortes. A y B se multiplican encima.
+Siempre anclados en la cara: ese punto queda quieto y el resto se acerca, como un lente.
+
+zooms.txt en la carpeta del reel, una línea por zoom:
+  cuspide: sanación
+  impacto: en paz
+  respira 1.1x 16s        (o «respira no»; por defecto va encendido)
+También «golpe»/«empuje» con opciones («golpe 0.8s 1.2x cine: frase»).
+Los golpes llegan hasta 1,5 con video 4K y 1,3 con menos resolución, para que no se vea borroso.
 `punch` (opcional, --punch 1.15) alterna un zoom fijo por tramo, sin animación.
 """
 from dataclasses import dataclass, asdict
@@ -15,6 +21,11 @@ import numpy as np
 
 SALIDA = (1080, 1920)
 GOLPE = 0.467      # segundos que tarda en subir un zoom de golpe (medido en CapCut)
+TIPOS = {  # alias de zooms.txt -> evento
+    "cuspide": {"tipo": "golpe", "dur": GOLPE, "zoom": 1.3, "curva": "suave"},
+    "impacto": {"tipo": "golpe", "dur": 1.2, "zoom": 1.2, "curva": "cine"},
+}
+RESPIRA = {"zoom": 1.1, "periodo": 16.0}
 
 
 @dataclass
@@ -28,6 +39,8 @@ class Encuadre:
     duracion: float = 0.0
     fps: float = 30.0
     evento: dict | None = None  # {"tipo": "golpe"|"empuje", "t": segundo dentro del tramo, "zoom": 1.3}
+    t_salida: float = 0.0       # dónde empieza el tramo en el reel (para que «respira» siga entre cortes)
+    respira: dict | None = None  # {"zoom": 1.1, "periodo": 16}
 
     def dict(self):
         return asdict(self)
@@ -49,15 +62,16 @@ def _cara_principal(muestras, a, b):
 
 def planificar_encuadre(tramos: list[dict], muestras: list[dict], ancho: int, alto: int, *,
                         punch: float = 1.15, altura_ojos: float = 0.40, seguir_umbral: float = 0.10,
-                        fps: float = 30.0, eventos: dict | None = None) -> list[dict]:
-    """eventos: {índice de tramo: {"tipo", "t", "zoom"}} con los zooms animados."""
-    """Un encuadre por tramo. ancho/alto: tamaño del video original (ya rotado)."""
+                        fps: float = 30.0, eventos: dict | None = None, respira: dict | None = None) -> list[dict]:
+    """Un encuadre por tramo. ancho/alto: tamaño del video original (ya rotado).
+    eventos: {índice de tramo: {"tipo", "t", "zoom", ...}}; respira: {"zoom", "periodo"} o None."""
     if ancho / alto > 9 / 16:
         cw0, ch0 = alto * 9 / 16, alto
     else:
         cw0, ch0 = ancho, ancho * 16 / 9
     ultimo = (0.5, 0.4)
     resultado = []
+    t_salida = 0.0
     for k, t in enumerate(tramos):
         z = 1.0 if k % 2 == 0 else punch
         cw, ch = _par(cw0 / z), _par(ch0 / z)
@@ -94,7 +108,9 @@ def planificar_encuadre(tramos: list[dict], muestras: list[dict], ancho: int, al
         fx = (cx - px[0][1]) / cw if len(px) == 1 else (cx - float(np.median([q[1] for q in px]))) / cw
         fy = (cy - (py[0][1] if len(py) == 1 else float(np.median([q[1] for q in py])))) / ch
         foco = (round(float(np.clip(fx, 0, 1)), 4), round(float(np.clip(fy, 0, 1)), 4))
-        resultado.append(Encuadre(cw, ch, px, py, z, foco, round(dur, 3), fps, (eventos or {}).get(k)).dict())
+        resultado.append(Encuadre(cw, ch, px, py, z, foco, round(dur, 3), fps, (eventos or {}).get(k),
+                                  round(t_salida, 3), respira).dict())
+        t_salida += dur
     return resultado
 
 
@@ -127,15 +143,24 @@ def expresion_zoom(e: dict) -> dict:
     hacia él, como el zoom de un lente. (Antes se recortaba contra el borde de arriba y el
     recorrido se torcía a mitad de camino.)
     """
-    ev = e["evento"]
+    ev = e.get("evento")
     fps = e.get("fps", 30.0)
     dur = max(e.get("duracion", 0.0), 1e-3)
     t = f"(in/{fps})"
-    if ev["tipo"] == "empuje":
-        curva = _curva(f"{t}/{dur:.3f}", ev.get("curva", "lineal"))
-    else:
-        curva = _curva(f"({t}-{ev['t']:.3f})/{ev.get('dur', GOLPE):.3f}", ev.get("curva", "suave"))
-    z = f"(1+{ev['zoom'] - 1:.4f}*{curva})"
+    factores = []
+    if ev:
+        if ev["tipo"] == "empuje":
+            curva = _curva(f"{t}/{dur:.3f}", ev.get("curva", "lineal"))
+        else:
+            curva = _curva(f"({t}-{ev['t']:.3f})/{ev.get('dur', GOLPE):.3f}", ev.get("curva", "suave"))
+        factores.append(f"(1+{ev['zoom'] - 1:.4f}*{curva})")
+    r = e.get("respira")
+    if r:
+        # coseno: entra y sale despacio por naturaleza; usa el tiempo del reel, así no salta en los cortes
+        fase = f"2*PI*({e.get('t_salida', 0.0):.3f}+{t})/{r['periodo']:.3f}"
+        factores.append(f"(1+{(r['zoom'] - 1) / 2:.4f}*(1-cos({fase})))")
+    z = "*".join(factores) if factores else "1"
+    z = f"({z})"
     fx, fy = e.get("foco", (0.5, 0.4))
     izq = f"({fx}*W*(1-1/{z}))"
     arr = f"({fy}*H*(1-1/{z}))"
@@ -147,7 +172,7 @@ def expresion_zoom(e: dict) -> dict:
 def filtro_encuadre(e: dict) -> str:
     base = (f"crop=w={e['ancho']}:h={e['alto']}:x='{expresion(e['x'])}':y='{expresion(e['y'])}',"
             f"scale={SALIDA[0]}:{SALIDA[1]}:flags=lanczos,setsar=1")
-    if not e.get("evento"):
+    if not e.get("evento") and not e.get("respira"):
         return base  # imagen quieta: solo el encuadre
     esq = expresion_zoom(e)
     persp = ":".join(f"{k}='{v}'" for k, v in esq.items())
@@ -166,8 +191,23 @@ def leer_zooms(ruta) -> list[dict]:
         if not l:
             continue
         cabeza, _, frase = l.partition(":")
-        partes = cabeza.split()
+        partes = (cabeza if frase or ":" in l else l).split()
         tipo = partes[0].lower() if partes else ""
+        if tipo == "respira":
+            z = {"tipo": "respira"}
+            for x in partes[1:]:
+                x = x.lower()
+                if x == "no":
+                    z["no"] = True
+                elif x.endswith("s"):
+                    z["periodo"] = float(x[:-1])
+                elif x.endswith("x"):
+                    z["zoom"] = float(x[:-1])
+            out.append(z)
+            continue
+        if tipo in TIPOS and frase.strip():
+            out.append(dict(TIPOS[tipo], frase=frase.strip(), alias=tipo))
+            continue
         if tipo not in ("golpe", "empuje") or not frase.strip():
             raise SystemExit(f"{ruta}:{n}: usa «golpe: frase» o «empuje: frase» "
                              "(opcional: «golpe 0.8s 1.2x cine: frase»)")
@@ -197,6 +237,8 @@ def ubicar_zooms(zooms: list[dict], palabras: list[dict], tramos: list[dict], zo
         s += t["fin"] - t["inicio"]
     eventos = {}
     for z in zooms:
+        if z["tipo"] == "respira":
+            continue
         f = [clave(x) for x in z["frase"].split()]
         i = next((i for i in range(len(claves) - len(f) + 1) if claves[i:i + len(f)] == f), None)
         if i is None:
@@ -205,6 +247,17 @@ def ubicar_zooms(zooms: list[dict], palabras: list[dict], tramos: list[dict], zo
         t0 = palabras[i]["inicio"]
         k = max(j for j, a in enumerate(inicios) if a <= t0 + 1e-6)
         ev = {"tipo": z["tipo"], "t": round(t0 - inicios[k], 3), "zoom": min(z.get("zoom", zoom), zoom)}
-        ev.update({c: z[c] for c in ("dur", "curva") if c in z})
+        ev.update({c: z[c] for c in ("dur", "curva", "alias") if c in z})
         eventos[k] = ev
     return eventos
+
+
+def respira_de(zooms: list[dict]) -> dict | None:
+    """Ajustes de «respira» según zooms.txt (encendido por defecto)."""
+    r = dict(RESPIRA)
+    for z in zooms:
+        if z["tipo"] == "respira":
+            if z.get("no"):
+                return None
+            r.update({k: z[k] for k in ("zoom", "periodo") if k in z})
+    return r
