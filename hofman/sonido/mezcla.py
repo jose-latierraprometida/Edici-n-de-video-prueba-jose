@@ -18,7 +18,8 @@ def mezclar(video: Path, musica: Path | None, efectos: Path | None, salida: Path
     k = 1
     if musica:
         cmd += ["-i", str(musica)]
-        partes.append(f"[{k}:a]volume={nivel_musica}[m0];"
+        # la música entra suave (2,5 s): sin voz que la baje, un arranque de golpe suena como un woosh
+        partes.append(f"[{k}:a]afade=t=in:d=2.5:curve=qsin,volume={nivel_musica}[m0];"
                       "[m0][sc]sidechaincompress=threshold=0.05:ratio=2.5:attack=60:release=800:makeup=1[m]")
         entradas.append("[m]"); pesos.append("1"); k += 1
     else:
