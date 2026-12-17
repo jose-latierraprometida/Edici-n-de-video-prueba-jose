@@ -18,12 +18,12 @@ from pathlib import Path
 from .audio.revisar import revisar
 from .color.look import ENTRADAS, Look
 from .color.lut import construir_lut
+from .color.aplicar import luts_para
 from .color import proceso
 from .medios import detectar_entrada, resumen
 from . import proyecto as proy
 
 RAIZ = proy.RAIZ
-OFICIALES = RAIZ / "luts" / "oficiales"
 
 
 def _salidas(video: Path, args) -> Path:
@@ -44,25 +44,7 @@ def cargar_look(nombre: str | None, args) -> Look:
 def preparar(video: Path, args, look: Look):
     """Devuelve (info, luts) para aplicar al video."""
     info = resumen(video)
-    entrada = args.entrada
-    if entrada == "auto":
-        entrada, nota = detectar_entrada(info)
-        print(f"[color] {nota}", file=sys.stderr)
-    if entrada == "hdr":
-        raise SystemExit("Video HDR: no soportado todavía.")
-    luts = []
-    if entrada == "dlogm" or args.lut_tecnico:
-        tecnico = Path(args.lut_tecnico) if args.lut_tecnico else next(iter(sorted(OFICIALES.glob("*[Dd]-*[Ll]og*[Mm]*.cube"))), None)
-        if not tecnico or not tecnico.exists():
-            raise SystemExit("Para D-Log M pon el LUT oficial de DJI (D-Log M a Rec.709) en luts/oficiales/ "
-                             "o usa --lut-tecnico RUTA.cube")
-        luts.append(tecnico)
-        entrada = "rec709"  # después del LUT técnico la imagen ya es Rec.709
-    cache = RAIZ / "luts" / "generados" / f"{entrada}__{look.nombre}__{abs(hash(repr(look))) % 10**8}.cube"
-    if not cache.exists():
-        construir_lut(entrada, look, cache)
-    luts.append(cache)
-    return info, luts
+    return info, luts_para(info, args.entrada, look, args.lut_tecnico)
 
 
 def _instantes(dur: float, n: int):
