@@ -7,6 +7,7 @@ Editor de video personal que se maneja hablando con **Claude Code** en tu Mac. P
 - **Color:** convierte Apple Log (iPhone) a imagen normal y aplica un look cinematográfico. También funciona con video normal (Rec.709) y con D-Log M (Osmo) usando el LUT oficial de DJI.
 - **Vista previa:** fotogramas antes/después para revisar el color antes de exportar.
 - **Exportar LUT `.cube`:** para usar el mismo look en DaVinci, Premiere o Final Cut.
+- **Reels (cortes automáticos):** transcribe palabra por palabra y quita silencios, muletillas, tartamudeos, tomas repetidas y frases al camarógrafo. Cada corte cae en el silencio exacto entre palabras gracias al mapa de energía. Di «corte» al grabar para descartar un intento fallido.
 - **Revisión de audio:** dice si cada micrófono quedó en su pista, si satura, el nivel y el ruido de fondo.
 
 ## Instalación en Mac
@@ -20,7 +21,7 @@ git clone https://github.com/jose-latierraprometida/Edici-n-de-video-prueba-jose
 ```
 
 ```bash
-python3.12 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"
+python3.12 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev,mac]"
 ```
 
 Después, abre Claude Code en esa carpeta y pídele lo que necesites, por ejemplo: «revisa el audio de este video» o «colorea este clip con el look de A solaz».
@@ -29,6 +30,8 @@ Después, abre Claude Code en esa carpeta y pídele lo que necesites, por ejempl
 
 ```bash
 hofman proyectos
+hofman --proyecto asolaz reel cortes VIDEO
+hofman --proyecto asolaz reel render VIDEO --borrador
 hofman info VIDEO
 hofman audio VIDEO
 hofman --proyecto asolaz color vista VIDEO

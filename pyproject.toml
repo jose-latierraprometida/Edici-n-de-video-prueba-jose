@@ -7,6 +7,8 @@ dependencies = ["numpy>=1.26"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+mac = ["mlx-whisper>=0.4"]
+otros = ["faster-whisper>=1.1"]
 
 [project.scripts]
 hofman = "hofman.__main__:main"

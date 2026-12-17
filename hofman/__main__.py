@@ -3,6 +3,8 @@
 Opción común: --proyecto NOMBRE (carpeta en proyectos/) para usar la marca y los looks de ese proyecto.
 
   proyectos                          Lista los proyectos
+  reel cortes VIDEO                  Transcribe y propone los cortes (plan.json + resumen)
+  reel render VIDEO [--borrador]     Exporta el video con los cortes del plan y el color
   info VIDEO                         Datos técnicos (códec, fps, color, canales, peso)
   audio VIDEO                        ¿Cada micrófono en su pista? Niveles, saturación, ruido
   color vista VIDEO [--look X]       Fotogramas antes/después para revisar el color
@@ -101,6 +103,52 @@ def cmd_render(a):
     print(salida)
 
 
+def _carpeta_reel(video: Path, a) -> Path:
+    return _salidas(video, a)
+
+
+def cmd_reel_cortes(a):
+    from .reels.transcribir import cargar_o_transcribir
+    from .reels.energia import MapaEnergia
+    from .reels.cortes import planificar
+    video = Path(a.video)
+    d = _carpeta_reel(video, a)
+    t = cargar_o_transcribir(video, d, modelo=a.modelo, contexto=a.contexto)
+    mapa = MapaEnergia.desde_audio(video, a.canal)
+    palabras = mapa.afinar_palabras(t["palabras"])
+    plan = planificar(palabras, mapa, duracion_total=resumen(video)["duracion_s"],
+                      palmadas=mapa.palmadas(palabras) if a.palmada else None,
+                      quitar_repetidas=not a.conservar_repetidas)
+    (d / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"Plan: {d / 'plan.json'}")
+    print(f"Duración: {plan['duracion_original_s']} s -> {plan['duracion_final_s']} s")
+    print("Queda:")
+    for x in plan["tramos"]:
+        print(f"  {x['inicio']:7.2f}-{x['fin']:7.2f}  {x['texto']}")
+    if plan["descartes"]:
+        print("Se quita:")
+        for x in plan["descartes"]:
+            print(f"  {x['inicio']:7.2f}-{x['fin']:7.2f}  [{x['motivo']}] {x['texto']}")
+    if plan.get("revisar"):
+        print("Para revisar:")
+        for x in plan["revisar"]:
+            print(f"  {x['inicio']:7.2f}-{x['fin']:7.2f}  [{x['motivo']}] {x['texto']}")
+
+
+def cmd_reel_render(a):
+    from .reels.render import renderizar_plan
+    video = Path(a.video)
+    d = _carpeta_reel(video, a)
+    ruta_plan = Path(a.plan) if a.plan else d / "plan.json"
+    if not ruta_plan.exists():
+        raise SystemExit(f"No hay plan en {ruta_plan}. Primero: hofman reel cortes {video}")
+    plan = json.loads(ruta_plan.read_text(encoding="utf-8"))
+    look = cargar_look(a.look, a)
+    info, luts = preparar(video, a, look)
+    salida = Path(a.o) if a.o else d / f"{video.stem}_reel{'_borrador' if a.borrador else ''}.mov"
+    print(renderizar_plan(video, plan, salida, info, luts, borrador=a.borrador))
+
+
 def cmd_lut(a):
     look = cargar_look(a.look, a)
     salida = Path(a.o or f"salidas/luts/{a.entrada}_a_{look.nombre}.cube")
@@ -135,6 +183,19 @@ def main(argv=None):
     s = color.add_parser("render"); comunes(s); s.add_argument("-o"); s.add_argument("--desde", type=float); s.add_argument("--duracion", type=float); s.set_defaults(f=cmd_render)
     s = color.add_parser("lut"); comunes(s, video=False); s.add_argument("--entrada", required=True, choices=ENTRADAS)
     s.add_argument("-o"); s.add_argument("--tamano", type=int, default=65); s.set_defaults(f=cmd_lut)
+
+    reel = sub.add_parser("reel").add_subparsers(dest="sub", required=True)
+    s = reel.add_parser("cortes"); s.add_argument("video")
+    s.add_argument("--salida"); s.add_argument("--proyecto", default=argparse.SUPPRESS)
+    s.add_argument("--modelo", help="modelo de Whisper (por defecto large-v3-turbo)")
+    s.add_argument("--contexto", help="nombres o palabras difíciles, para que Whisper los escriba bien")
+    s.add_argument("--canal", type=int, help="0 izquierdo, 1 derecho (si hay dos micrófonos)")
+    s.add_argument("--palmada", action="store_true", help="una palmada descarta el intento anterior")
+    s.add_argument("--conservar-repetidas", action="store_true")
+    s.set_defaults(f=cmd_reel_cortes)
+    s = reel.add_parser("render"); comunes(s); s.add_argument("--plan"); s.add_argument("-o")
+    s.add_argument("--borrador", action="store_true", help="720p rápido, para revisar")
+    s.set_defaults(f=cmd_reel_render)
 
     a = p.parse_args(argv)
     a.proyecto = getattr(a, "proyecto", None)

@@ -1,0 +1,40 @@
+"""Arma el video con los tramos del plan: cortes limpios (fundidos de audio de 15 ms) y color."""
+import subprocess
+from pathlib import Path
+
+from ..color.proceso import cadena_color, codificador
+from ..medios import requiere
+
+FUNDIDO = 0.015
+
+
+def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: list[Path],
+                    borrador: bool = False):
+    requiere("ffmpeg")
+    tramos = plan["tramos"]
+    if not tramos:
+        raise SystemExit("El plan no tiene tramos.")
+    v = info.get("video", {})
+    n = len(tramos)
+    partes = [f"[0:v]{cadena_color(luts, v.get('matriz'), v.get('rango'))}"
+              + (",scale=-2:720" if borrador else "") + f",split={n}" + "".join(f"[v{i}]" for i in range(n)),
+              f"[0:a]asplit={n}" + "".join(f"[a{i}]" for i in range(n))]
+    for i, t in enumerate(tramos):
+        a, b = t["inicio"], t["fin"]
+        d = b - a
+        partes.append(f"[v{i}]trim=start={a:.3f}:end={b:.3f},setpts=PTS-STARTPTS[vt{i}]")
+        partes.append(f"[a{i}]atrim=start={a:.3f}:end={b:.3f},asetpts=PTS-STARTPTS,"
+                      f"afade=t=in:d={FUNDIDO},afade=t=out:st={max(d - FUNDIDO, 0):.3f}:d={FUNDIDO}[at{i}]")
+    partes.append("".join(f"[vt{i}][at{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=1[vc][ac]")
+    partes.append("[vc]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le[vo]")
+    enc = (["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p"] if borrador
+           else codificador())
+    if borrador:
+        partes[-1] = "[vc]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[vo]"
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(video),
+           "-filter_complex", ";".join(partes), "-map", "[vo]", "-map", "[ac]", *enc,
+           "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+           "-c:a", "aac", "-b:a", "256k", str(salida)]
+    subprocess.run(cmd, check=True)
+    return salida

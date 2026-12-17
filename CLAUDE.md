@@ -10,6 +10,8 @@ Editor de video personal de Jose, operado desde Claude Code en su Mac (MacBook P
 ## Estructura
 - `hofman/color/` transferencias (Apple Log, Rec.709), looks y LUT `.cube`; `proceso.py` aplica con ffmpeg.
 - `hofman/audio/revisar.py` revisión técnica de pistas de micrófono.
+- `hofman/reels/` transcripción (mlx-whisper en Mac, faster-whisper en otros), mapa de energía, motor de cortes y render.
+- `hofman/podcast/` (en progreso) sincronización de cámaras y detección de hablantes.
 - `hofman/proyecto.py` carga de proyectos. `looks/` looks globales.
 - CLI: `python -m hofman --help`.
 
