@@ -19,34 +19,41 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
         raise SystemExit("El plan no tiene tramos.")
     v = info.get("video", {})
     n = len(tramos)
-    partes = [f"[0:v]{cadena_color(luts, v.get('matriz'), v.get('rango'))}"
-              + (",scale=-2:720" if borrador and not encuadres else "") + f",split={n}" + "".join(f"[v{i}]" for i in range(n)),
-              f"[0:a]asplit={n}" + "".join(f"[a{i}]" for i in range(n))]
-    idx_mascara = None
-    if cine and mascara:
-        # la máscara pasa por los mismos cortes y encuadres que la imagen
-        idx_mascara = 2 if capa else 1
+    # Cada tramo entra como su propia lectura del archivo, buscando el segundo exacto (-ss):
+    # solo se decodifica lo que se usa y nada se acumula en memoria aunque el guion reordene.
+    entradas: list[str] = []
+    for t in tramos:
+        entradas += ["-ss", f"{t['inicio']:.3f}", "-t", f"{t['fin'] - t['inicio']:.3f}", "-i", str(video)]
+    idx_capa = n if capa else None
+    if capa:
+        entradas += ["-i", str(capa)]
+    usar_mascara = bool(cine and mascara)
+    base_m = n + (1 if capa else 0)
+    if usar_mascara:
+        for t in tramos:
+            entradas += ["-ss", f"{t['inicio']:.3f}", "-t", f"{t['fin'] - t['inicio']:.3f}", "-i", str(mascara)]
         sw, sh = (int(x) for x in v["resolucion"].split("x"))
         if abs(v.get("rotacion") or 0) in (90, 270):
             sw, sh = sh, sw
-        partes.append(f"[{idx_mascara}:v]format=yuv444p,scale={sw}:{sh}"
-                      + (",scale=-2:720" if borrador and not encuadres else "")
-                      + f",split={n}" + "".join(f"[m{i}]" for i in range(n)))
+    color = cadena_color(luts, v.get("matriz"), v.get("rango"))
+    partes = []
     for i, t in enumerate(tramos):
-        a, b = t["inicio"], t["fin"]
-        d = b - a
+        d = t["fin"] - t["inicio"]
         extra = ""
         if encuadres:
             from .encuadre import filtro_encuadre
             extra = "," + filtro_encuadre(encuadres[i])
             if borrador:
                 extra += ",scale=540:960"
-        partes.append(f"[v{i}]trim=start={a:.3f}:end={b:.3f},setpts=PTS-STARTPTS{extra}[vt{i}]")
-        if idx_mascara is not None:
-            partes.append(f"[m{i}]trim=start={a:.3f}:end={b:.3f},setpts=PTS-STARTPTS{extra}[mt{i}]")
-        partes.append(f"[a{i}]atrim=start={a:.3f}:end={b:.3f},asetpts=PTS-STARTPTS,"
+        elif borrador:
+            extra = ",scale=-2:720"
+        partes.append(f"[{i}:v]setpts=PTS-STARTPTS,{color}{extra}[vt{i}]")
+        partes.append(f"[{i}:a]asetpts=PTS-STARTPTS,"
                       f"afade=t=in:d={FUNDIDO},afade=t=out:st={max(d - FUNDIDO, 0):.3f}:d={FUNDIDO}[at{i}]")
+        if usar_mascara:
+            partes.append(f"[{base_m + i}:v]setpts=PTS-STARTPTS,format=yuv444p,scale={sw}:{sh}{extra}[mt{i}]")
     partes.append("".join(f"[vt{i}][at{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=1[vc][ac]")
+    idx_mascara = base_m if usar_mascara else None
     if idx_mascara is not None:
         partes.append("".join(f"[mt{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[mc]")
     fuente = "[vc]"
@@ -69,7 +76,7 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
             fuente = "[vac]"
     if capa:
         w, h = tam_salida
-        partes.append(f"[1:v]scale={w}:{h},format=yuva444p10le[sub];{fuente}[sub]overlay=0:0:format=auto:shortest=0:eof_action=pass[vs]")
+        partes.append(f"[{idx_capa}:v]scale={w}:{h},format=yuva444p10le[sub];{fuente}[sub]overlay=0:0:format=auto:shortest=0:eof_action=pass[vs]")
         fuente = "[vs]"
     partes.append(f"{fuente}scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le[vo]")
     enc = (["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p"] if borrador
@@ -77,8 +84,6 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
     if borrador:
         partes[-1] = f"{fuente}scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[vo]"
     salida.parent.mkdir(parents=True, exist_ok=True)
-    entradas = (["-i", str(video)] + (["-i", str(capa)] if capa else [])
-                + (["-i", str(mascara)] if idx_mascara is not None else []))
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *entradas,
            "-filter_complex", ";".join(partes), "-map", "[vo]", "-map", "[ac]", *enc,
            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
