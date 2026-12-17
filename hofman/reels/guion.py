@@ -46,12 +46,7 @@ def planificar_guion(palabras: list[dict], mapa, partes: list[dict], **opciones)
         if not sub:
             raise SystemExit(f"La parte «{p['nombre']}» ({p['inicio']}-{p['fin']}) no tiene palabras.")
         plan = planificar(sub, mapa, duracion_total=p["fin"] + 0.3, **opciones)
-        # Si el primer tramo arranca antes del inicio del guion y en ese pedazo no hay voz
-        # (ruido, alguien mirando al camarógrafo), empieza donde dice el guion.
         prim = plan["tramos"][0] if plan["tramos"] else None
-        if prim and mapa is not None and prim["inicio"] < p["inicio"] < prim["fin"] \
-                and not mapa.hay_sonido(prim["inicio"], p["inicio"], min_dur=0.12):
-            prim["inicio"] = round(p["inicio"], 3)
         # Nunca tomar un pedazo de la palabra vecina que quedó fuera de la parte
         antes = [w["fin"] for w in palabras if w["fin"] <= sub[0]["inicio"] and w not in sub]
         despues = [w["inicio"] for w in palabras if w["inicio"] >= sub[-1]["fin"] and w not in sub]
@@ -65,6 +60,11 @@ def planificar_guion(palabras: list[dict], mapa, partes: list[dict], **opciones)
             ult["fin"] = round(min(ult["fin"], min(despues) - 0.02), 3)
             if mapa is not None and min(despues) - sub[-1]["fin"] < 1.0:
                 ult["fin"] = mapa.valle(ult["fin"], 0.6, limite_izq=sub[-1]["fin"], limite_der=min(despues))
+        # Si el primer tramo arranca antes del inicio del guion y en ese pedazo no hay voz
+        # (ruido, alguien mirando al camarógrafo), empieza donde dice el guion.
+        if prim and mapa is not None and prim["inicio"] < p["inicio"] < prim["fin"] \
+                and not mapa.hay_sonido(prim["inicio"], p["inicio"], min_dur=0.12):
+            prim["inicio"] = round(p["inicio"], 3)
         p["inicio_salida"] = round(salida, 3)
         for t in plan["tramos"]:
             t["parte"] = k

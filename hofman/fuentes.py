@@ -35,3 +35,22 @@ def descargar(familia: str, pesos=(400, 500, 600, 700, 800, 900)) -> list[dict]:
     if not out:
         raise SystemExit(f"No encontré la fuente «{familia}» en Google Fonts.")
     return out
+
+
+def ttf(familia: str, peso: int = 700) -> Path:
+    """Archivo .ttf de una fuente de Google Fonts (para dibujar con Pillow, que no lee .woff2)."""
+    carpeta = CACHE / familia.replace(" ", "_")
+    destino = carpeta / f"{familia.replace(' ', '_')}-{peso}.ttf"
+    if destino.exists():
+        return destino
+    carpeta.mkdir(parents=True, exist_ok=True)
+    url = "https://fonts.googleapis.com/css2?family=" + urllib.parse.quote(familia) + f":wght@{peso}"
+    # con un agente sencillo Google Fonts entrega .ttf en vez de .woff2
+    css = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}),
+                                 timeout=30).read().decode()
+    m = re.search(r"url\((https://[^)]+\.ttf)\)", css)
+    if not m:
+        raise SystemExit(f"No encontré «{familia}» {peso} en .ttf en Google Fonts.")
+    with urllib.request.urlopen(m.group(1), timeout=60) as r, destino.open("wb") as f:
+        shutil.copyfileobj(r, f)
+    return destino

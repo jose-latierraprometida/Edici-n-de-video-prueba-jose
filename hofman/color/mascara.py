@@ -286,3 +286,34 @@ def _fuente_modelos(video: Path, mw: int, mh: int, fps: float, cada: int, suaviz
         lector.wait()
 
     return fuente
+
+
+def persona(video: Path, info: dict, inicio: float, fin: float, salida: Path, ancho: int = 540,
+            suavizado: float = 0.5) -> Path:
+    """Máscara de la persona (gris, FFV1) solo entre `inicio` y `fin` del original, en alta resolución
+    para que el texto quede detrás con bordes limpios. El archivo empieza en `inicio` (su segundo 0)."""
+    v = info["video"]
+    w, h = (int(n) for n in v["resolucion"].split("x"))
+    if abs(v.get("rotacion") or 0) in (90, 270):
+        w, h = h, w
+    mw, mh = ancho, round(ancho * h / w / 2) * 2
+    fps = v.get("fps") or 30
+    a, b = int(round(inicio * fps)), int(round(fin * fps))
+    if salida.exists():
+        return salida
+    fuente = _fuente_modelos(video, mw, mh, fps, 8, suavizado, False)
+    tmp = salida.with_name(salida.stem + ".tmp" + salida.suffix)
+    escritor = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray",
+                                 "-s", f"{mw}x{mh}", "-r", str(fps), "-i", "-", "-c:v", "ffv1", str(tmp)],
+                                stdin=subprocess.PIPE)
+    plano = mw * mh
+    for cuadro in fuente(a, b):
+        u = np.frombuffer(cuadro[plano:2 * plano], np.uint8).astype(np.float32) / 255  # plano U = persona
+        # borde más firme: sin esto queda un halo claro alrededor del pelo sobre el título
+        u = np.clip((u - 0.45) / 0.3, 0, 1)
+        escritor.stdin.write((u * 255).astype(np.uint8).tobytes())
+    escritor.stdin.close()
+    if escritor.wait() != 0:
+        raise SystemExit("No pude escribir la máscara de persona.")
+    tmp.replace(salida)
+    return salida

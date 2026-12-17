@@ -15,6 +15,7 @@ Opción común: --proyecto NOMBRE (carpeta en proyectos/) para usar la marca y l
 """
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -226,9 +227,10 @@ def cmd_reel_render(a):
                                         fps=round(info["video"].get("fps") or 30, 3), eventos=eventos,
                                         respira=respira)
         (d / "encuadre.json").write_text(json.dumps(encuadres, indent=1))
+    detras = _titulos_detras(video, d, plan, info, a, encuadres, luts) if a.vertical else []
     capa = tam = None
     if a.subtitulos:
-        capa, tam = _capa_subtitulos(video, d, plan, info, a)
+        capa, tam = _capa_subtitulos(video, d, plan, info, a, detras)
     from .reels.control import revisar_render
     from .color.cine import usa_mascara
     avisos = revisar_render({"efectos": a.efectos, "desenfoque": usa_mascara(look.cine), "punch": a.punch,
@@ -239,7 +241,7 @@ def cmd_reel_render(a):
     salida = Path(a.o) if a.o else d / f"{video.stem}_reel{sufijo}.mov"
     hecho = renderizar_plan(video, plan, salida, info, luts, borrador=a.borrador, encuadres=encuadres,
                             capa=capa, tam_salida=tam, acabado=look.acabado, cine=look.cine,
-                            mascara=_mascara(video, d, info, look, plan["tramos"]))
+                            mascara=_mascara(video, d, info, look, plan["tramos"]), detras=detras)
     if a.cierre:
         hecho = _cierre(Path(hecho), d, a)
     if a.musica:
@@ -284,13 +286,64 @@ def _cierre(video: Path, d: Path, a) -> Path:
     return ci.anexar(video, tarjeta, dur, a.cierre, salida, enc, w, h)
 
 
-def _capa_subtitulos(video, d, plan, info, a):
+def _titulos_detras(video, d, plan, info, a, encuadres, luts) -> list[dict]:
+    """Títulos de detras.txt: dónde van, su máscara de persona, color legible y la imagen."""
+    from .reels import detras as dt
+    titulos = dt.leer(d / "detras.txt")
+    if not titulos:
+        return []
+    from .reels.subtitulos import palabras_en_salida
+    from .reels.encuadre import filtro_encuadre
+    from .color.mascara import persona
+    from .fuentes import ttf
+    trans = json.loads((d / "transcripcion.json").read_text(encoding="utf-8"))
+    palabras = palabras_en_salida(trans["palabras"], plan["tramos"])
+    marca = proy.cargar(a.proyecto)
+    fuente = ttf((marca.marca.get("tipografia") or {}).get("titulos", "Google Sans"), 700)
+    colores = (marca.marca.get("colores") or {"blanco": "#FFFFFF", "negro": "#141414"})
+    w, h = (540, 960) if a.borrador else (1080, 1920)
+    out = []
+    for n, x in enumerate(dt.ubicar(titulos, palabras, plan["tramos"])):
+        k, t = x["tramo"], plan["tramos"][x["tramo"]]
+        m = persona(video, info, t["inicio"] - 0.5, t["fin"] + 0.5, d / f"persona_{t['inicio']:.2f}_v2.mkv")
+        sw, sh = 1080, 1920
+        v = info["video"]
+        sw, sh = (int(q) for q in v["resolucion"].split("x"))
+        if abs(v.get("rotacion") or 0) in (90, 270):
+            sw, sh = sh, sw
+        filtro = f"scale={sw}:{sh}," + filtro_encuadre(encuadres[k]) + (",scale=540:960" if a.borrador else "")
+        local0, local1 = x["inicio"] - x["desde_tramo"], x["fin"] - x["desde_tramo"]
+        desde = t["inicio"] - (t["inicio"] - 0.5)
+        techo = dt.techo_persona(m, desde + local0, local1 - local0, filtro, w, h)
+        # color: contraste con el fondo real de la zona del título (un fotograma del plano)
+        foto = d / f"detras_{n}_fondo.png"
+        from .color.proceso import cadena_color
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{t['inicio'] + local0 + 0.3:.3f}",
+                        "-i", str(video), "-frames:v", "1", "-vf",
+                        cadena_color(luts, info["video"].get("matriz"), info["video"].get("rango"))
+                        + "," + filtro_encuadre(encuadres[k]) + (",scale=540:960" if a.borrador else ""),
+                        str(foto)], check=True)
+        color = dt.color_legible(foto, colores, (0, int(0.08 * h), w, max(techo, int(0.3 * h))))
+        png = dt.dibujar(x["renglones"], fuente, w, h, color, techo, d / f"detras_{n}.png")
+        print(f"Título detrás: «{' / '.join(x['renglones'])}» de {x['inicio']:.2f} a {x['fin']:.2f} s, "
+              f"color {color}, cabeza en la fila {techo}")
+        out.append({**x, "png": png, "inicio": local0, "fin": local1, "mascara": m,
+                    "mascara_desde": t["inicio"] - 0.5})
+    dt.guardar(out and [{k2: str(v2) if isinstance(v2, Path) else v2 for k2, v2 in o.items()} for o in out]
+               or [], d / "detras.json")
+    return out
+
+
+def _capa_subtitulos(video, d, plan, info, a, detras=None):
     """Prepara la capa de subtítulos del reel. Devuelve (ruta, (ancho, alto) del video final)."""
     from .reels import subtitulos as st
     trans = json.loads((d / "transcripcion.json").read_text(encoding="utf-8"))
     estilo = st.estilo_de(proy.cargar(a.proyecto), a.estilo)
     duracion = sum(t["fin"] - t["inicio"] for t in plan["tramos"])
     palabras = st.palabras_en_salida(trans["palabras"], plan["tramos"])
+    if detras:
+        from .reels.detras import quitar_de_subtitulos
+        palabras = quitar_de_subtitulos(palabras, detras)
     acentos = st.leer_acentos(d / "acentos.txt")
     st.marcar_acentos(palabras, acentos)
     grupos = st.agrupar(palabras, estilo["max_palabras"], estilo["max_letras"], estilo["pausa_corte"], duracion)

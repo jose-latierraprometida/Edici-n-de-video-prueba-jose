@@ -11,8 +11,11 @@ FUNDIDO = 0.015
 def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: list[Path],
                     borrador: bool = False, encuadres: list[dict] | None = None,
                     capa: Path | None = None, tam_salida: tuple[int, int] | None = None,
-                    acabado: dict | None = None, cine: dict | None = None, mascara: Path | None = None):
-    """capa: video transparente (subtítulos) del mismo largo que el resultado; tam_salida: su ancho y alto."""
+                    acabado: dict | None = None, cine: dict | None = None, mascara: Path | None = None,
+                    detras: list[dict] | None = None):
+    """capa: video transparente (subtítulos) del mismo largo que el resultado; tam_salida: su ancho y alto.
+    detras: títulos detrás de la persona (ver reels/detras.py): tramo, png, inicio/fin dentro del tramo,
+    corte (si el título se va con el corte) y mascara/mascara_desde (máscara de persona y su segundo 0)."""
     requiere("ffmpeg")
     tramos = plan["tramos"]
     if not tramos:
@@ -35,6 +38,20 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
         sw, sh = (int(x) for x in v["resolucion"].split("x"))
         if abs(v.get("rotacion") or 0) in (90, 270):
             sw, sh = sh, sw
+    por_tramo = {}
+    for x in detras or []:
+        t = tramos[x["tramo"]]
+        x = dict(x, _png=entradas.count("-i"))
+        entradas += ["-loop", "1", "-framerate", str(v.get("fps") or 30), "-t", f"{t['fin'] - t['inicio']:.3f}",
+                     "-i", str(x["png"])]
+        x["_masc"] = entradas.count("-i")
+        entradas += ["-ss", f"{t['inicio'] - x['mascara_desde']:.3f}", "-t", f"{t['fin'] - t['inicio']:.3f}",
+                     "-i", str(x["mascara"])]
+        por_tramo[x["tramo"]] = x
+        if "sw" not in locals():
+            sw, sh = (int(n) for n in v["resolucion"].split("x"))
+            if abs(v.get("rotacion") or 0) in (90, 270):
+                sw, sh = sh, sw
     color = cadena_color(luts, v.get("matriz"), v.get("rango"))
     partes = []
     for i, t in enumerate(tramos):
@@ -47,7 +64,21 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
                 extra += ",scale=540:960"
         elif borrador:
             extra = ",scale=-2:720"
-        partes.append(f"[{i}:v]setpts=PTS-STARTPTS,{color}{extra}[vt{i}]")
+        if i in por_tramo:
+            from .detras import ENTRA, SALE
+            x = por_tramo[i]
+            fades = f"fade=t=in:st={x['inicio']:.3f}:d={ENTRA}:alpha=1"
+            if not x["corte"]:
+                fades += f",fade=t=out:st={x['fin'] - SALE:.3f}:d={SALE}:alpha=1"
+            # fondo → título → persona (la misma imagen, recortada con su máscara) encima
+            partes.append(f"[{i}:v]setpts=PTS-STARTPTS,{color}{extra},format=yuv444p10le,split=2[vb{i}][vp{i}]")
+            partes.append(f"[{x['_png']}:v]format=yuva444p10le,{fades}[ti{i}]")
+            partes.append(f"[vb{i}][ti{i}]overlay=0:0:format=yuv444p10[vbt{i}]")
+            partes.append(f"[{x['_masc']}:v]setpts=PTS-STARTPTS,scale={sw}:{sh},format=gray{extra}[pm{i}]")
+            partes.append(f"[vp{i}][pm{i}]alphamerge[pa{i}]")
+            partes.append(f"[vbt{i}][pa{i}]overlay=0:0:format=yuv444p10[vt{i}]")
+        else:
+            partes.append(f"[{i}:v]setpts=PTS-STARTPTS,{color}{extra}[vt{i}]")
         partes.append(f"[{i}:a]asetpts=PTS-STARTPTS,"
                       f"afade=t=in:d={FUNDIDO},afade=t=out:st={max(d - FUNDIDO, 0):.3f}:d={FUNDIDO}[at{i}]")
         if usar_mascara:
