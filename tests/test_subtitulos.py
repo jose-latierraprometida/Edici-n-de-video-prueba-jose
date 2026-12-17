@@ -53,3 +53,15 @@ def test_fuente_local_elige_el_ancho_exacto(tmp_path):
         (tmp_path / f"{n}.ttf").write_bytes(b"x")
     assert [p.stem for p in _buscar_local("Stinger", str(tmp_path))] == ["StingerTrial-Bold"]
     assert [p.stem for p in _buscar_local("Stinger Fit", str(tmp_path))] == ["StingerFitTrial-Bold"]
+
+
+def test_acentos_canva_piden_su_imagen(tmp_path):
+    import pytest
+    from hofman.reels.subtitulos import asignar_imagenes_canva
+    gs = [{"acento": False, "palabras": [W("hola", 0, .2)]},
+          {"acento": True, "palabras": [W("lo", .3, .4), W("mejor", .45, .7)]}]
+    with pytest.raises(SystemExit, match="lo mejor"):
+        asignar_imagenes_canva(gs, tmp_path)
+    (tmp_path / "acentos").mkdir()
+    (tmp_path / "acentos" / "1.png").write_bytes(b"x")
+    assert asignar_imagenes_canva(gs, tmp_path)[1]["imagen"] == "acentos/1.png"

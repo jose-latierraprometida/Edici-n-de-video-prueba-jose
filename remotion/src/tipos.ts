@@ -1,5 +1,5 @@
 export type Palabra = { texto: string; inicio: number; fin: number };
-export type Grupo = { inicio: number; fin: number; acento?: boolean; palabras: Palabra[] };
+export type Grupo = { inicio: number; fin: number; acento?: boolean; imagen?: string; palabras: Palabra[] };
 
 export type EstiloSubtitulos = {
   fuente: string;          // familia de Google Fonts, ej. "Archivo"

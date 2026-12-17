@@ -221,6 +221,8 @@ def _capa_subtitulos(video, d, plan, info, a):
     acentos = st.leer_acentos(d / "acentos.txt")
     st.marcar_acentos(palabras, acentos)
     grupos = st.agrupar(palabras, estilo["max_palabras"], estilo["max_letras"], estilo["pausa_corte"], duracion)
+    if estilo.get("acento_origen") == "canva" and any(g["acento"] for g in grupos):
+        st.asignar_imagenes_canva(grupos, d)
     (d / "subtitulos.json").write_text(json.dumps(grupos, ensure_ascii=False, indent=1), encoding="utf-8")
     w, h = (int(n) for n in info["video"]["resolucion"].split("x"))
     if abs(info["video"].get("rotacion") or 0) in (90, 270):
@@ -235,7 +237,8 @@ def _capa_subtitulos(video, d, plan, info, a):
     fps = round(info["video"].get("fps") or 30, 3)
     n_ac = sum(g["acento"] for g in grupos)
     print(f"Subtítulos: {len(grupos)} grupos ({n_ac} de acento), fuente {estilo['fuente']}"
-          + (f" + {estilo['acento_fuente']}" if n_ac else "") + ". Dibujando con Remotion…")
+          + (f" + {estilo['acento_fuente']}" + (" (Canva)" if estilo.get("acento_origen") == "canva" else "")
+             if n_ac else "") + ". Dibujando con Remotion…")
     capa = st.renderizar_capa(grupos, estilo, lw, lh, fps, duracion, d / f"subs_{lw}x{lh}.mov")
     return capa, (w, h)
 

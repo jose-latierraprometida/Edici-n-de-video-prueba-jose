@@ -22,6 +22,9 @@ ESTILO_BASE = {
     # agrupación
     "max_palabras": 3, "max_letras": 18, "pausa_corte": 0.35,
     # acentos: palabras o frases de énfasis con la tipografía de acento de la marca
+    # acento_origen: "fuente" (se dibuja con el archivo de fuente) o "canva" (imagen PNG transparente
+    # hecha en Canva, cuando la licencia de la fuente solo cubre su uso dentro de Canva)
+    "acento_origen": "fuente",
     "acento_fuente": "", "acento_peso": 400, "acento_color": "", "acento_escala": 1.35, "acento_mayusculas": True,
 }
 
@@ -185,13 +188,37 @@ def _fuentes_publicas(familia: str, carpeta_proyecto: str = "") -> list[dict]:
     return out
 
 
+def frases_de_acento(grupos: list[dict]) -> list[str]:
+    return [" ".join(w["texto"] for w in g["palabras"]) for g in grupos if g.get("acento")]
+
+
+def asignar_imagenes_canva(grupos: list[dict], carpeta: Path) -> list[dict]:
+    """Cada grupo de acento n (1, 2…) usa carpeta/acentos/n.png: 1080x1920 transparente, texto centrado."""
+    destino = REMOTION / "public" / "acentos"
+    if destino.exists():
+        shutil.rmtree(destino)
+    destino.mkdir(parents=True)
+    faltan = []
+    for n, g in enumerate((g for g in grupos if g.get("acento")), start=1):
+        png = carpeta / "acentos" / f"{n}.png"
+        if not png.exists():
+            faltan.append(f"  {png}  ←  «{' '.join(w['texto'] for w in g['palabras'])}»")
+            continue
+        shutil.copy(png, destino / f"{n}.png")
+        g["imagen"] = f"acentos/{n}.png"
+    if faltan:
+        raise SystemExit("Faltan los acentos hechos en Canva (PNG 1080x1920, fondo transparente, texto centrado):\n"
+                         + "\n".join(faltan))
+    return grupos
+
+
 def renderizar_capa(grupos: list[dict], estilo: dict, ancho: int, alto: int, fps: float,
                     duracion: float, salida: Path) -> Path:
     """Capa transparente (ProRes 4444 con alfa) con los subtítulos."""
     _preparar_remotion()
     fuentes = _fuentes_publicas(estilo["fuente"], estilo.get("_carpeta_fuentes", ""))
     hay_acentos = any(g.get("acento") for g in grupos)
-    if hay_acentos:
+    if hay_acentos and estilo.get("acento_origen") != "canva":
         if not estilo.get("acento_fuente"):
             raise SystemExit("Hay acentos pero la marca no tiene tipografía de acento: añade "
                              "acento = \"Nombre\" en [tipografia] de marca.toml.")

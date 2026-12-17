@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
-  AbsoluteFill, continueRender, delayRender, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig,
+  AbsoluteFill, continueRender, delayRender, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig,
 } from "remotion";
 import type { ArchivoFuente, PropsSubtitulos } from "./tipos";
 
@@ -37,6 +37,21 @@ export const Subtitulos: React.FC<PropsSubtitulos> = ({ estilo, grupos, fuentes 
   const escalaGrupo = interpolate(entrada, [0, 1], [0.82, 1]);
   const opacidad = interpolate(entrada, [0, 0.4], [0, 1], { extrapolateRight: "clamp" });
 
+  if (grupo.imagen) {
+    // acento hecho en Canva: imagen del lienzo completo con el texto centrado; se lleva a posicion_y
+    return (
+      <AbsoluteFill style={{ opacity: opacidad }}>
+        <Img
+          src={staticFile(grupo.imagen)}
+          style={{
+            width: "100%", height: "100%", objectFit: "contain",
+            transform: `translateY(${(estilo.posicion_y - 0.5) * 100}%) scale(${escalaGrupo})`,
+            filter: estilo.sombra ? "drop-shadow(0 4px 14px rgba(0,0,0,0.5))" : undefined,
+          }}
+        />
+      </AbsoluteFill>
+    );
+  }
   const ac = Boolean(grupo.acento);
   const fuente = ac ? estilo.acento_fuente : estilo.fuente;
   const peso = ac ? estilo.acento_peso : estilo.peso;
