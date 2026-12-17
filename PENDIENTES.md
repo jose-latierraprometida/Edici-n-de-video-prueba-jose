@@ -1,41 +1,36 @@
 # Pendientes de Hofman
 
-Estado al 17 dic 2026. Lo trabaja Claude Code en el Mac de Jose (`~/Hofman`).
+Estado al 17 dic 2026 (noche). Lo trabaja Claude Code en el Mac de Jose (`~/Hofman`).
 Reel de prueba: testimonio de Diana para Coloreando Corazones (`IMG_3900.mov`,
-carpeta `salidas/coloreando-corazones/IMG_3900/` con guion.txt, acentos.txt y cierre.txt).
-Render de referencia: `reel render IMG_3900.mov --vertical --subtitulos --cierre --musica hofman`.
+carpeta `salidas/coloreando-corazones/IMG_3900/` con guion.txt, acentos.txt, zooms.txt, detras.txt y cierre.txt).
+Render de referencia: `reel render IMG_3900.mov --vertical --subtitulos --cierre 4 --musica hofman`.
 
-## Pedidos de Jose sobre el reel final (en orden)
+Reglas de edición de Jose: ver `CLAUDE.md` (ORGÁNICO y CINEMATOGRÁFICO).
 
-1. **Tipografía: Google Sans** en lugar de Playfair Display para los subtítulos de Coloreando Corazones.
-   - Cambiar `[subtitulos]` / `[tipografia]` en `proyectos/coloreando-corazones/marca.toml`.
-   - Verificar que exista en Google Fonts (hay «Google Sans Flex» y «Google Sans Code»); si
-     `hofman/fuentes.py` no la encuentra, usar la variante disponible o el archivo local en
-     `proyectos/coloreando-corazones/fuentes/`. Revisar tildes y ñ.
-   - Preguntar si los acentos siguen en Pinyon Script o también cambian.
+## Hoja de ruta (en orden)
 
-2. **La música casi no se oye.**
-   - Hoy: música a -27 dBFS RMS (`hofman/sonido/sonorizar.py`) y compresión lateral fuerte
-     (`hofman/sonido/mezcla.py`: ratio 6, threshold 0.02).
-   - Subir la música a unos -20 dBFS, bajar la compresión (ratio 2-3) para que se sienta debajo
-     de la voz y suba en las pausas y en la tarjeta final. Parámetro `--nivel-musica`.
-   - Exportar la música sola (`musica.wav`) para que Jose la escuche y apruebe el carácter.
+1. **Revisar la prueba de 15 s de Diana** (Jose). Inicio con voz, cortes orgánicos, sin desenfoque,
+   solo música, zoom A en «sanación», título «Coloreando / Corazones» detrás de Diana.
+2. **Render completo y medir el tiempo** en el Mac: total, fps, veces la duración, tiempo por paso y
+   memoria máxima. Comparar con la nube (12 min 52 s, ~4 fps).
+3. **Acabado de la entrega:**
+   - Una sola codificación al agregar la tarjeta final (hoy se codifica dos veces).
+   - Tarjeta final: «BIO» queda sola en una línea.
+   - Soporte de Apple Log 2 (Jose graba con Blackmagic Camera).
+4. **B-roll:**
+   - Coverr (API, videos de stock gratis): buscar por frase del guion, descargar y montar.
+     Necesita la clave de Jose en `~/.config/hofman/claves.toml` (nunca en el repo).
+   - Wan 2.2 TI2V-5B local (texto/imagen → video). Si no cabe en 18 GB: GGUF o Wan 2.1 1.3B.
+5. **Aprendizaje de estilos de referentes:** analizar un video de referencia (ritmo de cortes,
+   movimiento de cámara, color, textos y sonido) y guardarlo como perfil en `estilos/`.
+6. **Biblioteca profesional de motion graphics en Remotion**, que se amplía recreando animaciones
+   de referentes; cada componente con su vista previa.
+7. **Módulo de podcast** (sincronizar cámaras, hablantes) y **mapa de calor de momentos**
+   (dónde están los mejores momentos para reels).
 
-3. **Zooms fluidos con aceleración** (ease-in / ease-out).
-   - Hoy el punch-in alterna de golpe entre tramos (`hofman/reels/encuadre.py`, `filtro_encuadre`).
-   - Animar el recorte dentro del tramo con curva suave (smoothstep) en la expresión de `crop`
-     sobre `t`: acercamientos lentos y continuos; transiciones de zoom de ~0,4-0,8 s con
-     aceleración al inicio y al final, sin saltos. Mantener `--punch` como intensidad.
-
-4. **Textos de acento detrás de la persona** (efecto «texto detrás del sujeto»).
-   - Usar la máscara de persona del mapa de foco (`foco.mkv`, plano U, ver `hofman/color/mascara.py`).
-   - Orden de capas: fondo → texto de acento → persona encima
-     (`maskedmerge(video_con_texto, video_original, persona)`), solo para los grupos de acento.
-   - Texto grande, detrás de la cabeza/hombros; los subtítulos normales siguen delante.
-   - Mostrar primero un fotograma de prueba antes del render completo.
-
-## Además
-- Evitar la doble codificación al agregar la tarjeta final (hoy se codifica dos veces).
-- Medir el tiempo de render en el Mac (en la nube: 13 min el reel de 48 s).
-- Tarjeta final: «BIO» queda sola en una línea; acortar o achicar.
-- Soporte de Apple Log 2 (Jose graba con Blackmagic; por ahora elegir «Apple Log»).
+## Hecho el 17 dic 2026
+- Google Sans en Coloreando Corazones; música a -20 dBFS con entrada suave y compresión suave.
+- Zooms anclados a la cara: A cúspide y B impacto (`zooms.txt`); «respira» apagado (se vio movido).
+- Cortes orgánicos y control antes de entregar (`hofman/reels/control.py`).
+- Sin desenfoque de fondo ni efectos de sonido por defecto.
+- Títulos detrás de la persona (`detras.txt`, `hofman/reels/detras.py`).
