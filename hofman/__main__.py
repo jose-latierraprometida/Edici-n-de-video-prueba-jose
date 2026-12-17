@@ -187,8 +187,32 @@ def cmd_reel_decidir(a):
     cmd_reel_cortes(a2)
 
 
+class _Pasos:
+    """Mide cuánto tarda cada paso del render y lo imprime al final."""
+    def __init__(self):
+        import time
+        self.t, self.inicio, self.lista = time.perf_counter, time.perf_counter(), []
+
+    def __call__(self, nombre):
+        pasos = self
+        class _P:
+            def __enter__(s):
+                s.a = pasos.t()
+            def __exit__(s, *e):
+                pasos.lista.append((nombre, pasos.t() - s.a))
+        return _P()
+
+    def informe(self, dur_video: float | None = None, fps: float | None = None):
+        total = self.t() - self.inicio
+        print("Tiempos: " + " · ".join(f"{n} {x:.1f} s" for n, x in self.lista) + f" · total {total:.1f} s")
+        if dur_video:
+            print(f"Tiempos: {total / dur_video:.1f} veces la duración del video"
+                  + (f", {dur_video * fps / total:.1f} fps de salida" if fps else ""))
+
+
 def cmd_reel_render(a):
     from .reels.render import renderizar_plan
+    pasos = _Pasos()
     video = Path(a.video)
     d = _carpeta_reel(video, a)
     ruta_plan = Path(a.plan) if a.plan else d / "plan.json"
@@ -205,7 +229,8 @@ def cmd_reel_render(a):
         if ruta_caras.exists():
             muestras = json.loads(ruta_caras.read_text())
         else:
-            muestras = detectar(video, info)
+            with pasos("caras"):
+                muestras = detectar(video, info)
             ruta_caras.write_text(json.dumps(muestras))
         w, h = (int(n) for n in info["video"]["resolucion"].split("x"))
         if abs(info["video"].get("rotacion") or 0) in (90, 270):
@@ -227,10 +252,12 @@ def cmd_reel_render(a):
                                         fps=round(info["video"].get("fps") or 30, 3), eventos=eventos,
                                         respira=respira)
         (d / "encuadre.json").write_text(json.dumps(encuadres, indent=1))
-    detras = _titulos_detras(video, d, plan, info, a, encuadres, luts) if a.vertical else []
+    with pasos("títulos detrás"):
+        detras = _titulos_detras(video, d, plan, info, a, encuadres, luts) if a.vertical else []
     capa = tam = None
     if a.subtitulos:
-        capa, tam = _capa_subtitulos(video, d, plan, info, a, detras)
+        with pasos("subtítulos (Remotion)"):
+            capa, tam = _capa_subtitulos(video, d, plan, info, a, detras)
     from .reels.control import revisar_render
     from .color.cine import usa_mascara
     avisos = revisar_render({"efectos": a.efectos, "desenfoque": usa_mascara(look.cine), "punch": a.punch,
@@ -239,16 +266,23 @@ def cmd_reel_render(a):
         print("Control:", x)
     sufijo = ("_vertical" if a.vertical else "") + ("_subs" if a.subtitulos else "") + ("_borrador" if a.borrador else "")
     salida = Path(a.o) if a.o else d / f"{video.stem}_reel{sufijo}.mov"
-    hecho = renderizar_plan(video, plan, salida, info, luts, borrador=a.borrador, encuadres=encuadres,
-                            capa=capa, tam_salida=tam, acabado=look.acabado, cine=look.cine,
-                            mascara=_mascara(video, d, info, look, plan["tramos"]), detras=detras)
+    cierre = None
     if a.cierre:
-        hecho = _cierre(Path(hecho), d, a)
+        with pasos("tarjeta final (Remotion)"):
+            cierre = (_tarjeta(video, d, a), a.cierre)
+    with pasos("video (ffmpeg)"):
+        hecho = renderizar_plan(video, plan, salida, info, luts, borrador=a.borrador, encuadres=encuadres,
+                                capa=capa, tam_salida=tam, acabado=look.acabado, cine=look.cine,
+                                mascara=_mascara(video, d, info, look, plan["tramos"]), detras=detras,
+                                cierre=cierre)
     if a.musica:
         from .sonido.sonorizar import sonorizar
         final = Path(hecho).with_name(Path(hecho).stem + f"_{a.musica}.mp4")
-        hecho = sonorizar(Path(hecho), d, plan, a.musica, final, pista=a.pista, pista_desde=a.pista_desde,
+        with pasos("música"):
+            hecho = sonorizar(Path(hecho), d, plan, a.musica, final, pista=a.pista, pista_desde=a.pista_desde,
                           estilo_musica=a.tono, efectos=a.efectos and not a.sin_efectos, nivel_musica=a.nivel_musica)
+    dur = sum(t["fin"] - t["inicio"] for t in plan["tramos"]) + (a.cierre or 0)
+    pasos.informe(dur, round(info["video"].get("fps") or 30, 3))
     print(hecho)
 
 
@@ -260,6 +294,25 @@ def _mascara(video: Path, d: Path, info: dict, look, tramos: list[dict]):
         return None
     from .color.mascara import generar
     return generar(video, info, d / "foco.mkv", tramos=tramos)
+
+
+def _tarjeta(video: Path, d: Path, a) -> Path:
+    """Dibuja la tarjeta final (transparente). El render la pone encima en el mismo paso."""
+    from .reels import cierre as ci, subtitulos as st
+    marca = proy.cargar(a.proyecto)
+    lineas = ci.lineas_de(d, marca.marca)
+    if not lineas:
+        raise SystemExit(f"No hay texto para el cierre: crea {d / 'cierre.txt'} (ver hofman/reels/cierre.py).")
+    estilo = st.estilo_de(marca, a.estilo)
+    v = resumen(video)["video"]
+    w, h = (int(n) for n in v["resolucion"].split("x"))
+    if abs(v.get("rotacion") or 0) in (90, 270) or a.vertical:
+        w, h = min(w, h), max(w, h)
+    base = 1080 if h > w else 1920
+    lw, lh = base, round(base * h / w / 2) * 2
+    print(f"Cierre: {len(lineas)} líneas, {a.cierre:.1f} s")
+    return ci.renderizar_tarjeta(lineas, estilo, lw, lh, round(v.get("fps") or 30, 3), a.cierre,
+                                 d / f"cierre_{lw}x{lh}.mov")
 
 
 def _cierre(video: Path, d: Path, a) -> Path:
@@ -369,6 +422,17 @@ def _capa_subtitulos(video, d, plan, info, a, detras=None):
     return capa, (w, h)
 
 
+def cmd_broll_buscar(a):
+    from .broll import coverr
+    for v in coverr.buscar(a.consulta, vertical=True if a.vertical else None):
+        print(f"{v['id']}  {v['duracion'] or 0:5.1f} s  {v['aspecto'] or ''}  {v['titulo']}")
+
+
+def cmd_broll_bajar(a):
+    from .broll import coverr
+    print(coverr.bajar(a.id, Path(a.o)))
+
+
 def cmd_lut(a):
     look = cargar_look(a.look, a)
     salida = Path(a.o or f"salidas/luts/{a.entrada}_a_{look.nombre}.cube")
@@ -404,6 +468,11 @@ def main(argv=None):
     s = color.add_parser("lut"); comunes(s, video=False); s.add_argument("--entrada", required=True, choices=ENTRADAS)
     s.add_argument("-o"); s.add_argument("--tamano", type=int, default=65); s.set_defaults(f=cmd_lut)
 
+    br = sub.add_parser("broll", help="B-roll de stock (Coverr)").add_subparsers(dest="sub", required=True)
+    s = br.add_parser("buscar"); s.add_argument("consulta"); s.add_argument("--vertical", action="store_true")
+    s.set_defaults(f=cmd_broll_buscar)
+    s = br.add_parser("bajar"); s.add_argument("id"); s.add_argument("-o", required=True)
+    s.set_defaults(f=cmd_broll_bajar)
     reel = sub.add_parser("reel").add_subparsers(dest="sub", required=True)
     s = reel.add_parser("cortes"); s.add_argument("video")
     s.add_argument("--salida"); s.add_argument("--proyecto", default=argparse.SUPPRESS)

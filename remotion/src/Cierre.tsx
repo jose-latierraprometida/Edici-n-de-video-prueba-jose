@@ -34,7 +34,13 @@ export const Cierre: React.FC<PropsCierre> = ({ fuentes, estilo, lineas }) => {
                 letterSpacing: l.tipo === "titulo" || accion ? `${0.06 * (accion ? 1.5 : 1)}em` : undefined,
                 textTransform: (l.tipo === "titulo" && estilo.mayusculas_titulo) || accion ? "uppercase" : undefined,
                 textShadow: "0 2px 18px rgba(0,0,0,0.45)",
-              }}>{l.texto}</div>
+                // renglones parejos: nunca una palabra sola abajo (pasaba con «BIO»)
+                textWrap: "balance",
+              } as React.CSSProperties}>
+                {accion
+                  ? l.texto.split(/\s+·\s+/).map((x, k) => <div key={k} style={{ whiteSpace: "nowrap" }}>{x}</div>)
+                  : l.texto}
+              </div>
             </React.Fragment>
           );
         })}
