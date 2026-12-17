@@ -9,7 +9,7 @@ export const Cierre: React.FC<PropsCierre> = ({ fuentes, estilo, lineas }) => {
   const frame = useCurrentFrame();
   const { fps, width } = useVideoConfig();
   const u = width / 1080;
-  const tam = { acento: 120, titulo: 64, texto: 44, accion: 40 };
+  const tam = { acento: 120, titulo: 64, texto: 44, accion: 46 };
   return (
     <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", padding: 90 * u }}>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 34 * u }}>

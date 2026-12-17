@@ -244,7 +244,7 @@ def _cierre(video: Path, d: Path, a) -> Path:
     from .color.proceso import codificador
     from .reels import cierre as ci, subtitulos as st
     marca = proy.cargar(a.proyecto)
-    lineas = ci.lineas_de(d, marca.datos)
+    lineas = ci.lineas_de(d, marca.marca)
     if not lineas:
         raise SystemExit(f"No hay texto para el cierre: crea {d / 'cierre.txt'} (ver hofman/reels/cierre.py).")
     estilo = st.estilo_de(marca, a.estilo)
@@ -260,7 +260,7 @@ def _cierre(video: Path, d: Path, a) -> Path:
     dur = float(inf["duracion_s"])
     salida = video.with_name(video.stem + "_cierre.mov")
     print(f"Cierre: {len(lineas)} líneas, {a.cierre:.1f} s")
-    return ci.anexar(video, tarjeta, dur, a.cierre, salida, enc)
+    return ci.anexar(video, tarjeta, dur, a.cierre, salida, enc, w, h)
 
 
 def _capa_subtitulos(video, d, plan, info, a):

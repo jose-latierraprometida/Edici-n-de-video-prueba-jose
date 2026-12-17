@@ -81,13 +81,13 @@ def renderizar_tarjeta(lineas: list[dict], estilo: dict, ancho: int, alto: int, 
 
 
 def anexar(video: Path, tarjeta: Path, duracion_video: float, duracion: float, salida: Path,
-           codificacion: list[str]) -> Path:
+           codificacion: list[str], ancho: int, alto: int) -> Path:
     """Congela el último fotograma, lo desenfoca y oscurece, y pone la tarjeta encima."""
     d = f"{duracion_video:.3f}"
     filtro = (f"[0:v]tpad=stop_mode=clone:stop_duration={duracion:.3f},split[a][b];"
-              f"[b]gblur=sigma=28,eq=brightness=-0.12:saturation=0.85[bl];"
+              f"[b]gblur=sigma={max(ancho, alto) * 0.015:.1f},eq=brightness=-0.24:contrast=0.85:saturation=0.75[bl];"
               f"[a][bl]overlay=enable='gte(t,{d})'[v1];"
-              f"[1:v]setpts=PTS+{d}/TB[t];"
+              f"[1:v]scale={ancho}:{alto},setpts=PTS+{d}/TB[t];"
               f"[v1][t]overlay=0:0:format=auto:eof_action=pass[v]")
     cmd = ["ffmpeg", "-loglevel", "error", "-y", "-i", str(video), "-i", str(tarjeta),
            "-filter_complex", filtro + f";[0:a]apad=pad_dur={duracion:.3f}[a]",
