@@ -63,3 +63,20 @@ def test_encuadre_vertical_y_punch():
     centro = e[0]["x"][0][1] + e[0]["ancho"] / 2
     assert abs(centro - 0.7 * 3840) < 5
     assert "if(lt(t" in expresion([(0, 10), (1, 20)])
+
+
+def test_corte_sin_pausa_usa_la_repeticion():
+    # Sin pausa larga entre lo bueno y el intento fallido: antes se borraba todo el bloque
+    ws = frase("bienvenidos a mi canal hoy les voy a contar mi error corte", 0, ritmo=0.3)
+    ws += frase("hoy les voy a contar mi historia.", 4.5)
+    assert textos(planificar(ws)) == "bienvenidos a mi canal hoy les voy a contar mi historia."
+
+
+def test_corte_sin_repeticion_usa_la_pausa():
+    ws = frase("esto quedó bien.", 0) + frase("y entonces eh no sé corte", 2.5) + frase("lo segundo es ahorrar.", 5)
+    assert textos(planificar(ws)) == "esto quedó bien. lo segundo es ahorrar."
+
+
+def test_palabra_suelta_en_frase_normal_no_se_quita():
+    ws = frase("espera a ver lo que pasa después del cambio.", 0)
+    assert textos(planificar(ws)) == "espera a ver lo que pasa después del cambio."

@@ -73,6 +73,26 @@ def bloques(palabras: list[dict], pausa: float = 1.0) -> list[list[int]]:
     return out
 
 
+def _inicio_del_intento(palabras: list[dict], m: int, clave: set, bls: list[list[int]]) -> int:
+    """Desde qué palabra empezó el intento que se descarta con la marca en m.
+
+    1) Si después de la marca se repite el comienzo del intento (lo normal al volver a empezar),
+       el intento empieza donde se dijeron esas mismas palabras por última vez antes de la marca.
+    2) Si no, desde la última pausa larga.
+    """
+    despues = [normal(p["texto"]) for p in palabras[m + 1: m + 6] if normal(p["texto"]) not in clave]
+    antes = [normal(p["texto"]) for p in palabras[: m]]
+    for n in (3, 2):
+        if len(despues) < n:
+            continue
+        clave_n = despues[:n]
+        for j in range(m - n, -1, -1):
+            if antes[j: j + n] == clave_n:
+                return j
+    bloque = next(b for b in bls if m in b)
+    return bloque[0]
+
+
 def frases(palabras: list[dict], pausa: float = 0.45) -> list[list[int]]:
     """Agrupa índices de palabras en frases, separadas por pausas o puntuación final."""
     grupos, actual = [], []
@@ -134,13 +154,16 @@ def planificar(palabras: list[dict], mapa: MapaEnergia | None = None, *, aire: f
         if anteriores:
             marcas.append(anteriores[-1])
     for m in sorted(set(marcas)):
-        b = next(b for b in bls if m in b)
         motivo = "palmada: intento descartado" if normal(palabras[m]["texto"]) not in clave else "palabra clave «corte»"
-        quitar([i for i in b if i <= m], motivo)
+        inicio = _inicio_del_intento(palabras, m, clave, bls)
+        quitar(list(range(inicio, m + 1)), motivo)
 
     # 3) Frases dirigidas al camarógrafo
     for g in frases(palabras):
         f = _contiene(" ".join(normal(palabras[i]["texto"]) for i in g), AL_CAMAROGRAFO)
+        # una palabra suelta («quedó», «espera») solo cuenta en frases cortas: «¿quedó?», «espera, espera»
+        if f and len(f.split()) == 1 and len(g) > 4:
+            f = None
         if f:
             quitar(g, f"hablando al camarógrafo («{f}»)")
 
