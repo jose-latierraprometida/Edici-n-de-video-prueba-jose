@@ -135,9 +135,17 @@ def _buscar_local(familia: str, carpeta: str) -> list[Path]:
     """Archivos de fuente del proyecto (proyectos/<p>/fuentes/) cuyo nombre empieza por la familia."""
     if not carpeta or not Path(carpeta).is_dir():
         return []
-    clave = familia.lower().replace(" ", "").replace("_", "").replace("-", "")
-    return sorted(p for p in Path(carpeta).iterdir() if p.suffix.lower() in EXT_FUENTES
-                  and p.stem.lower().replace(" ", "").replace("_", "").replace("-", "").startswith(clave))
+    clave = familia.lower().replace(" ", "").replace("_", "")
+    out = []
+    for p in Path(carpeta).iterdir():
+        if p.suffix.lower() not in EXT_FUENTES:
+            continue
+        # «StingerFitTrial-Bold» → familia «stingerfit» (sin «trial»), estilo «bold»
+        fam = p.stem.split("-")[0].lower().replace(" ", "").replace("_", "")
+        fam = re.sub(r"(trial|demo|personaluse)$", "", fam)
+        if fam == clave:
+            out.append(p)
+    return sorted(out)
 
 
 def _fuentes_publicas(familia: str, carpeta_proyecto: str = "") -> list[dict]:
@@ -147,9 +155,11 @@ def _fuentes_publicas(familia: str, carpeta_proyecto: str = "") -> list[dict]:
     if locales:
         out = []
         for f in locales:
+            n = f.stem.split("-", 1)[1].lower() if "-" in f.stem else "regular"
+            if "italic" in n:
+                continue
             shutil.copy(f, destino / f.name)
             # el peso se deduce del nombre del archivo (Bold, Black…); si no dice, «normal»
-            n = f.stem.lower()
             peso = next((v for k, v in (("thin", 100), ("extralight", 200), ("light", 300), ("medium", 500),
                                         ("semibold", 600), ("extrabold", 800), ("black", 900), ("heavy", 900),
                                         ("bold", 700)) if k in n), 400)

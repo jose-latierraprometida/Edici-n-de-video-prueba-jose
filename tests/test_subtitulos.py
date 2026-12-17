@@ -45,3 +45,11 @@ def test_frase_de_acento_va_sola():
 
 def test_asolaz_usa_stinger_de_acento():
     assert estilo_de(proyecto.cargar("asolaz"))["acento_fuente"] == "Stinger"
+
+
+def test_fuente_local_elige_el_ancho_exacto(tmp_path):
+    from hofman.reels.subtitulos import _buscar_local
+    for n in ["StingerTrial-Bold", "StingerFitTrial-Bold", "StingerWideTrial-Heavy", "Archivo-Bold"]:
+        (tmp_path / f"{n}.ttf").write_bytes(b"x")
+    assert [p.stem for p in _buscar_local("Stinger", str(tmp_path))] == ["StingerTrial-Bold"]
+    assert [p.stem for p in _buscar_local("Stinger Fit", str(tmp_path))] == ["StingerFitTrial-Bold"]
