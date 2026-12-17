@@ -31,6 +31,7 @@ def revisar(video: Path, pista: int = 0) -> dict:
     rms_vent = [[] for _ in range(canales)]
     sxy = sxx = syy = 0.0
     corr_vent = []
+    tiempos_recorte = [[] for _ in range(canales)]
     total = 0
     resto = b""
     while True:
@@ -45,7 +46,10 @@ def revisar(video: Path, pista: int = 0) -> dict:
             continue
         total += len(x)
         pico = np.maximum(pico, np.abs(x).max(axis=0))
-        recortes += (np.abs(x) >= 0.98).sum(axis=0)
+        rec = np.abs(x) >= 0.98
+        recortes += rec.sum(axis=0)
+        for c in range(canales):
+            tiempos_recorte[c].extend(((np.where(rec[:, c])[0] + total - len(x)) / sr).tolist())
         v = x.reshape(-1, n_vent, canales)
         r = np.sqrt((v ** 2).mean(axis=1))
         for c in range(canales):
@@ -64,13 +68,16 @@ def revisar(video: Path, pista: int = 0) -> dict:
     por_canal = []
     for c in range(canales):
         r = np.array(rms_vent[c])
-        voz = r[r > np.percentile(r, 70)] if len(r) else r
+        # Ventanas con voz de ese micrófono: hasta 15 dB por debajo de sus partes más fuertes.
+        # (Con pistas separadas, cada canal solo tiene voz cuando habla su persona.)
+        voz = r[_db(r) > _db(np.percentile(r, 95)) - 15] if len(r) else r
         por_canal.append({
             "canal": nombres[c],
             "pico_dbfs": round(float(_db(pico[c])), 1),
             "voz_rms_dbfs": round(float(_db(np.sqrt((voz ** 2).mean()))), 1) if len(voz) else None,
             "ruido_fondo_dbfs": round(float(_db(np.percentile(r, 10))), 1) if len(r) else None,
             "muestras_saturadas": int(recortes[c]),
+            "saturado_en_s": sorted(set(round(t, 1) for t in tiempos_recorte[c]))[:10],
         })
     r = {"archivo": str(video), "duracion_s": round(total / sr, 1), "canales": canales,
          "muestreo_hz": sr, "por_canal": por_canal, "diagnostico": []}
@@ -109,11 +116,19 @@ def revisar(video: Path, pista: int = 0) -> dict:
         n = c["canal"]
         voz = c["voz_rms_dbfs"]
         if c["muestras_saturadas"] > 0:
-            diag.append(f"{n}: SATURA ({c['muestras_saturadas']} muestras recortadas). Baja la ganancia un paso.")
+            momentos = ", ".join(f"{t}s" for t in c["saturado_en_s"])
+            if c["muestras_saturadas"] < 200:
+                diag.append(f"{n}: satura en un instante ({momentos}). Suele ser una 'p' fuerte, un golpe o un roce; "
+                            "si no fue eso, baja la ganancia un paso.")
+            else:
+                diag.append(f"{n}: SATURA seguido ({momentos}...). Baja la ganancia un paso.")
         elif c["pico_dbfs"] > -3:
             diag.append(f"{n}: algún pico muy alto ({c['pico_dbfs']} dBFS), sin recortar. "
                         "Si fue una palmada, está bien.")
-        if voz is not None and voz < -30:
+        if voz is not None and -32 <= voz < -26:
+            diag.append(f"{n}: voz un poco baja (promedio {voz} dBFS; ideal -24 a -18). Sube la ganancia un paso; "
+                        "igual se puede subir en la edición.")
+        elif voz is not None and voz < -32:
             diag.append(f"{n}: la voz está baja (promedio {voz} dBFS; lo ideal es -24 a -18). Sube la ganancia.")
         elif voz is not None and voz > -14:
             diag.append(f"{n}: la voz está muy alta (promedio {voz} dBFS). Baja la ganancia.")
