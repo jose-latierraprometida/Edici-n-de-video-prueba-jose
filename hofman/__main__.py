@@ -433,6 +433,21 @@ def cmd_broll_bajar(a):
     print(coverr.bajar(a.id, Path(a.o)))
 
 
+def cmd_estilo_analizar(a):
+    from .estilos.analizar import analizar, guardar
+    perfil = analizar(Path(a.video), a.nombre)
+    r, m, c = perfil["ritmo"], perfil["movimiento"], perfil["color"]
+    print(f"Ritmo: {r['cortes_por_minuto']} cortes/min, plano mediano {r['plano_mediano_s']} s")
+    if m:
+        print(f"Movimiento: {m['movimiento_medio']} {m['unidad']}, zoom en {m['parte_con_zoom'] * 100:.0f} % del tiempo")
+    print(f"Color: luz {c['luz_media']}, contraste {c['contraste']}, saturación {c['saturacion']}, "
+          f"temperatura {c['temperatura']:+}, paleta {' '.join(x['color'] for x in c['paleta'][:4])}")
+    print(f"Texto en pantalla (aprox.): {perfil['texto']['parte_con_texto_aprox'] * 100:.0f} % del tiempo")
+    if perfil["sonido"]:
+        print(f"Sonido: {perfil['sonido']}")
+    print(guardar(perfil, Path(a.carpeta)))
+
+
 def cmd_lut(a):
     look = cargar_look(a.look, a)
     salida = Path(a.o or f"salidas/luts/{a.entrada}_a_{look.nombre}.cube")
@@ -473,6 +488,10 @@ def main(argv=None):
     s.set_defaults(f=cmd_broll_buscar)
     s = br.add_parser("bajar"); s.add_argument("id"); s.add_argument("-o", required=True)
     s.set_defaults(f=cmd_broll_bajar)
+    es = sub.add_parser("estilo", help="aprender el estilo de un video de referencia").add_subparsers(dest="sub", required=True)
+    s = es.add_parser("analizar"); s.add_argument("video"); s.add_argument("--nombre")
+    s.add_argument("--carpeta", default="estilos/referentes", help="dónde guardar el perfil")
+    s.set_defaults(f=cmd_estilo_analizar)
     reel = sub.add_parser("reel").add_subparsers(dest="sub", required=True)
     s = reel.add_parser("cortes"); s.add_argument("video")
     s.add_argument("--salida"); s.add_argument("--proyecto", default=argparse.SUPPRESS)
