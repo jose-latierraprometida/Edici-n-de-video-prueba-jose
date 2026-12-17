@@ -1,5 +1,5 @@
 """Look creativo: parámetros legibles que se convierten en un LUT 3D."""
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 import tomllib
 
@@ -32,6 +32,8 @@ class Look:
     sombras_fuerza: float = 0.0
     altas_color: str = "#808080"
     altas_fuerza: float = 0.0
+    # Acabado de cine (no va en el LUT; se aplica con ffmpeg): mist, glow, grano. Ver acabado.py
+    acabado: dict = field(default_factory=dict)
 
     @classmethod
     def desde_toml(cls, ruta: Path) -> "Look":

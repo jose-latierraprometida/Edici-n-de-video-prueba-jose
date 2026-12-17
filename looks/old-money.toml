@@ -8,3 +8,8 @@ sombras_color = "#2F3E2E"
 sombras_fuerza = 0.10
 altas_color = "#EADBC0"
 altas_fuerza = 0.12
+
+[acabado]  # cine, muy sutil
+mist = 0.15
+glow = 0.12
+grano = 0.10

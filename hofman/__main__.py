@@ -74,7 +74,7 @@ def cmd_vista(a):
     look = cargar_look(a.look, a)
     info, luts = preparar(video, a, look)
     d = _salidas(video, a)
-    fotos = [proceso.fotograma(video, t, d / f"_vista_{i}.png", luts, info)
+    fotos = [proceso.fotograma(video, t, d / f"_vista_{i}.png", luts, info, acabado=look.acabado)
              for i, t in enumerate(_instantes(info["duracion_s"], a.n))]
     final = proceso.mosaico(fotos, d / f"vista_{look.nombre}.png")
     for f in fotos:
@@ -208,7 +208,7 @@ def cmd_reel_render(a):
     sufijo = ("_vertical" if a.vertical else "") + ("_subs" if a.subtitulos else "") + ("_borrador" if a.borrador else "")
     salida = Path(a.o) if a.o else d / f"{video.stem}_reel{sufijo}.mov"
     print(renderizar_plan(video, plan, salida, info, luts, borrador=a.borrador, encuadres=encuadres,
-                          capa=capa, tam_salida=tam))
+                          capa=capa, tam_salida=tam, acabado=look.acabado))
 
 
 def _capa_subtitulos(video, d, plan, info, a):

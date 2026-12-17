@@ -50,17 +50,23 @@ def renderizar(video: Path, salida: Path, luts: list[Path], info: dict, desde=No
 
 
 def fotograma(video: Path, t: float, salida: Path, luts: list[Path], info: dict,
-              ancho: int = 960, comparar: bool = True):
+              ancho: int = 960, comparar: bool = True, acabado: dict | None = None):
     """PNG del instante t. Con comparar=True: original a la izquierda, con color a la derecha."""
     requiere("ffmpeg")
     v = info.get("video", {})
     color = cadena_color(luts, v.get("matriz"), v.get("rango"))
     base = cadena_color([], v.get("matriz"), v.get("rango"))
     esc = f"scale={ancho}:-2"
-    if comparar:
-        grafo = f"[0:v]split[a][b];[a]{base},{esc},format=rgb24[o];[b]{color},{esc},format=rgb24[c];[o][c]hstack"
+    from .acabado import filtro as filtro_acabado
+    ac = filtro_acabado(acabado or {}, ancho, ancho)
+    if ac:  # el acabado se calcula sobre la imagen ya escalada, para que se vea igual que en el video final
+        color_esc = f"{color},{esc}[cc0];[cc0]{ac}[cc1];[cc1]format=rgb24"
     else:
-        grafo = f"[0:v]{color},{esc},format=rgb24"
+        color_esc = f"{color},{esc},format=rgb24"
+    if comparar:
+        grafo = f"[0:v]split[a][b];[a]{base},{esc},format=rgb24[o];[b]{color_esc}[c];[o][c]hstack"
+    else:
+        grafo = f"[0:v]{color_esc}"
     salida.parent.mkdir(parents=True, exist_ok=True)
     base_cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
     resto = ["-frames:v", "1", "-filter_complex", grafo, str(salida)]
