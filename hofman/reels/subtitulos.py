@@ -97,15 +97,39 @@ def marcar_acentos(palabras: list[dict], acentos: list[list[str]]) -> list[dict]
 
 def palabras_en_salida(palabras: list[dict], tramos: list[dict]) -> list[dict]:
     """Pasa las palabras de la transcripción al tiempo del video ya cortado."""
+    # Cada palabra va al tramo donde cae su punto medio. Si el medio cae en un hueco que el motor
+    # quitó dentro de una misma parte (silencio, muletilla), va al tramo vecino con el que más se
+    # solapa: Whisper a veces alarga el inicio de una palabra sobre ese silencio (p. ej. «para»
+    # marcada 15,62-16,22 cuando suena desde 16,10) y se perdía aunque se oye. En los bordes de
+    # las partes del guion se mantiene el punto medio, para no colar palabras que quedaron fuera.
+    def solape(w, t):
+        return min(w["fin"], t["fin"]) - max(w["inicio"], t["inicio"])
+
+    mejor = {}
+    for i, w in enumerate(palabras):
+        if w["texto"].strip().lower() in ("marca",):
+            continue
+        medio = (w["inicio"] + w["fin"]) / 2
+        k = next((j for j, t in enumerate(tramos) if t["inicio"] <= medio < t["fin"]), None)
+        if k is None:
+            for j in range(len(tramos) - 1):
+                t0, t1 = tramos[j], tramos[j + 1]
+                if t0.get("parte") == t1.get("parte") and t0["fin"] <= medio < t1["inicio"]:
+                    k = max((j, j + 1), key=lambda x: solape(w, tramos[x]))
+                    if solape(w, tramos[k]) <= 0:
+                        k = None
+                    break
+        if k is not None:
+            mejor[i] = k
     out, offset = [], 0.0
-    for t in tramos:
+    for k, t in enumerate(tramos):
         a, b = t["inicio"], t["fin"]
-        for w in palabras:
-            medio = (w["inicio"] + w["fin"]) / 2
-            if a <= medio < b and w["texto"].strip().lower() not in ("marca",):
+        for i, w in enumerate(palabras):
+            if mejor.get(i) == k:
                 out.append({"texto": w["texto"].strip(),
                             "inicio": round(offset + max(w["inicio"], a) - a, 3),
-                            "fin": round(offset + min(w["fin"], b) - a, 3)})
+                            "fin": round(offset + min(w["fin"], b) - a, 3),
+                            "parte": t.get("parte")})
         offset += b - a
     return out
 
@@ -123,7 +147,8 @@ def agrupar(palabras: list[dict], max_palabras=3, max_letras=18, pausa_corte=0.3
             letras = sum(len(x["texto"]) + 1 for x in actual) + len(w["texto"])
             pausa = w["inicio"] - actual[-1]["fin"]
             cierre = actual[-1]["texto"][-1:] in ".,;:!?…"
-            if len(actual) >= max_palabras or letras > max_letras or pausa > pausa_corte or cierre:
+            otra_parte = actual[-1].get("parte") != w.get("parte")  # no juntar partes del guion
+            if len(actual) >= max_palabras or letras > max_letras or pausa > pausa_corte or cierre or otra_parte:
                 grupos.append(actual)
                 actual = []
         actual.append(w)
