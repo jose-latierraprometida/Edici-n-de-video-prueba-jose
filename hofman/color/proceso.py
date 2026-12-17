@@ -62,8 +62,16 @@ def fotograma(video: Path, t: float, salida: Path, luts: list[Path], info: dict,
     else:
         grafo = f"[0:v]{color},{esc},format=rgb24"
     salida.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{t:.3f}", "-i", str(video),
-                    "-frames:v", "1", "-filter_complex", grafo, str(salida)], check=True)
+    base_cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
+    resto = ["-frames:v", "1", "-filter_complex", grafo, str(salida)]
+    if salida.exists():
+        salida.unlink()
+    # Búsqueda rápida (antes de -i); si no sale el fotograma, búsqueda exacta (después de -i).
+    subprocess.run(base_cmd + ["-ss", f"{t:.3f}", "-i", str(video)] + resto, check=True)
+    if not salida.exists():
+        subprocess.run(base_cmd + ["-i", str(video), "-ss", f"{t:.3f}"] + resto, check=True)
+    if not salida.exists():
+        raise RuntimeError(f"No se pudo extraer el fotograma {t:.2f}s de {video}")
     return salida
 
 
