@@ -20,3 +20,11 @@ negro = "#141414"
 [subtitulos]
 estilo = "old-money"   # estilos/old-money.toml; lo de abajo lo ajusta para la marca
 color_activo = "#EBC9A8"
+
+# Tarjeta final por defecto (cada reel puede tener su propio cierre.txt)
+[cierre]
+lineas = [
+  "acento: Sana a tu niño interior",
+  "titulo: Retiro de sanación",
+  "accion: Reserva tu cupo",
+]

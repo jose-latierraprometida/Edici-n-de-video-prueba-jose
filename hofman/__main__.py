@@ -214,13 +214,53 @@ def cmd_reel_render(a):
     sufijo = ("_vertical" if a.vertical else "") + ("_subs" if a.subtitulos else "") + ("_borrador" if a.borrador else "")
     salida = Path(a.o) if a.o else d / f"{video.stem}_reel{sufijo}.mov"
     hecho = renderizar_plan(video, plan, salida, info, luts, borrador=a.borrador, encuadres=encuadres,
-                            capa=capa, tam_salida=tam, acabado=look.acabado)
+                            capa=capa, tam_salida=tam, acabado=look.acabado, cine=look.cine,
+                            mascara=_mascara(video, d, info, look))
+    if a.cierre:
+        hecho = _cierre(Path(hecho), d, a)
     if a.musica:
         from .sonido.sonorizar import sonorizar
         final = Path(hecho).with_name(Path(hecho).stem + f"_{a.musica}.mp4")
         hecho = sonorizar(Path(hecho), d, plan, a.musica, final, pista=a.pista, pista_desde=a.pista_desde,
                           estilo_musica=a.tono, efectos=not a.sin_efectos)
     print(hecho)
+
+
+def _mascara(video: Path, d: Path, info: dict, look):
+    """Máscara de persona para desenfocar el fondo (se calcula una vez por video)."""
+    from .color.cine import usa_mascara
+    if not usa_mascara(look.cine):
+        return None
+    ruta = d / "mascara.mkv"
+    if not ruta.exists():
+        from .color.mascara import generar
+        print("Separando a la persona del fondo (MediaPipe)…")
+        generar(video, info, ruta)
+    return ruta
+
+
+def _cierre(video: Path, d: Path, a) -> Path:
+    """Agrega la tarjeta final (cierre.txt del reel o [cierre] de la marca)."""
+    from .color.proceso import codificador
+    from .reels import cierre as ci, subtitulos as st
+    marca = proy.cargar(a.proyecto)
+    lineas = ci.lineas_de(d, marca.datos)
+    if not lineas:
+        raise SystemExit(f"No hay texto para el cierre: crea {d / 'cierre.txt'} (ver hofman/reels/cierre.py).")
+    estilo = st.estilo_de(marca, a.estilo)
+    inf = resumen(video)
+    v = inf["video"]
+    w, h = (int(n) for n in v["resolucion"].split("x"))
+    base = 1080 if h > w else 1920
+    lw, lh = base, round(base * h / w / 2) * 2
+    fps = round(v.get("fps") or 30, 3)
+    tarjeta = ci.renderizar_tarjeta(lineas, estilo, lw, lh, fps, a.cierre, d / "cierre.mov")
+    enc = (["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p"] if a.borrador
+           else codificador())
+    dur = float(inf["duracion_s"])
+    salida = video.with_name(video.stem + "_cierre.mov")
+    print(f"Cierre: {len(lineas)} líneas, {a.cierre:.1f} s")
+    return ci.anexar(video, tarjeta, dur, a.cierre, salida, enc)
 
 
 def _capa_subtitulos(video, d, plan, info, a):
@@ -318,6 +358,7 @@ def main(argv=None):
     s.add_argument("--pista-desde", type=float, default=0.0, help="segundo de la canción donde empezar")
     s.add_argument("--tono", default="emotiva", help="carácter de la música de Hofman: emotiva, esperanza, intima")
     s.add_argument("--sin-efectos", action="store_true", help="no agregar efectos de sonido")
+    s.add_argument("--cierre", type=float, nargs="?", const=4.5, help="tarjeta final de N segundos (cierre.txt)")
     s.add_argument("--estilo", help="estilo de subtítulos de estilos/ (p. ej. old-money); por defecto, el de la marca")
     s.add_argument("--punch", type=float, default=1.15, help="zoom de los tramos alternos (1 = sin zoom)")
     s.set_defaults(f=cmd_reel_render)

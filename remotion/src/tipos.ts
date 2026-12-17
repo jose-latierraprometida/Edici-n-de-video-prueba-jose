@@ -33,3 +33,19 @@ export type PropsSubtitulos = {
   estilo: EstiloSubtitulos;
   grupos: Grupo[];
 };
+
+// Tarjeta final (llamado a la acción)
+export type LineaCierre = { texto: string; tipo: "acento" | "titulo" | "texto" | "accion" };
+
+export type PropsCierre = {
+  fuentes: ArchivoFuente[];
+  ancho: number;
+  alto: number;
+  fps: number;
+  duracion_s: number;
+  estilo: {
+    fuente: string; peso: number; acento_fuente: string; acento_peso: number;
+    color: string; color_acento: string; color_linea: string; mayusculas_titulo: boolean;
+  };
+  lineas: LineaCierre[];
+};

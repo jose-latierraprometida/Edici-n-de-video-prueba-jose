@@ -34,6 +34,8 @@ class Look:
     altas_fuerza: float = 0.0
     # Acabado de cine (no va en el LUT; se aplica con ffmpeg): mist, glow, grano. Ver acabado.py
     acabado: dict = field(default_factory=dict)
+    # Look de cámara de cine (fondo desenfocado, viñeta, halation…). Ver cine.py
+    cine: dict = field(default_factory=dict)
 
     @classmethod
     def desde_toml(cls, ruta: Path) -> "Look":

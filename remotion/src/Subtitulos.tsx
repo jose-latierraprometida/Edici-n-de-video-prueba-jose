@@ -5,7 +5,7 @@ import {
 import type { ArchivoFuente, PropsSubtitulos } from "./tipos";
 
 // Carga las fuentes guardadas en el equipo (public/) y espera a que estén listas antes de dibujar.
-const useFuentes = (fuentes: ArchivoFuente[]) => {
+export const useFuentes = (fuentes: ArchivoFuente[]) => {
   const [handle] = useState(() => delayRender("Cargando fuentes"));
   useEffect(() => {
     Promise.all(

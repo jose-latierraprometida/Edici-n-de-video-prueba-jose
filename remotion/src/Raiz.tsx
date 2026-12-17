@@ -1,7 +1,8 @@
 import React from "react";
 import { Composition } from "remotion";
 import { Subtitulos } from "./Subtitulos";
-import type { PropsSubtitulos } from "./tipos";
+import { Cierre } from "./Cierre";
+import type { PropsCierre, PropsSubtitulos } from "./tipos";
 
 const ejemplo: PropsSubtitulos = {
   fuentes: [],
@@ -24,7 +25,20 @@ const ejemplo: PropsSubtitulos = {
   ],
 };
 
+const ejemploCierre: PropsCierre = {
+  fuentes: [], ancho: 1080, alto: 1920, fps: 30, duracion_s: 4.5,
+  estilo: { fuente: "Playfair Display", peso: 600, acento_fuente: "Pinyon Script", acento_peso: 400,
+    color: "#F3EFE6", color_acento: "#EBC9A8", color_linea: "#C9B48A", mayusculas_titulo: false },
+  lineas: [
+    { texto: "Sana tu niño interior", tipo: "acento" },
+    { texto: "Retiro de sanación", tipo: "titulo" },
+    { texto: "26 y 27 de diciembre", tipo: "texto" },
+    { texto: "Reserva tu cupo", tipo: "accion" },
+  ],
+};
+
 export const Raiz: React.FC = () => (
+  <>
   <Composition
     id="Subtitulos"
     component={Subtitulos}
@@ -40,4 +54,19 @@ export const Raiz: React.FC = () => (
       durationInFrames: Math.max(1, Math.ceil(props.duracion_s * props.fps)),
     })}
   />
+
+  <Composition
+    id="Cierre"
+    component={Cierre}
+    defaultProps={ejemploCierre}
+    width={1080}
+    height={1920}
+    fps={30}
+    durationInFrames={135}
+    calculateMetadata={({ props }) => ({
+      width: props.ancho, height: props.alto, fps: props.fps,
+      durationInFrames: Math.max(1, Math.ceil(props.duracion_s * props.fps)),
+    })}
+  />
+  </>
 );
