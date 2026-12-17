@@ -36,7 +36,7 @@ def _pista_a_medida(pista: Path, duracion: float, salida: Path, desde: float = 0
 
 def sonorizar(video: Path, carpeta: Path, plan: dict, modo: str, salida: Path,
               pista: Path | None = None, pista_desde: float = 0.0, estilo_musica: str = "emotiva",
-              efectos: bool = True, nivel_musica: float = -20) -> Path:
+              efectos: bool = False, nivel_musica: float = -20) -> Path:
     if modo not in MODOS:
         raise SystemExit(f"Modo de música desconocido: {modo}. Opciones: {', '.join(MODOS)}")
     dur = _duracion(video)

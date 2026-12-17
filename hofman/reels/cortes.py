@@ -194,8 +194,20 @@ def _repetida(a: list[str], b: list[str]) -> bool:
     return len(a) >= 2 and comunes / len(a) >= 0.7
 
 
-def planificar(palabras: list[dict], mapa: MapaEnergia | None = None, *, aire: float = 0.08,
-               pausa_max: float = 0.30, quitar_muletillas: bool = True, quitar_repetidas: bool = True,
+# Cortes ORGÁNICOS (regla de Jose, 17-dic-2026): Hofman es orgánico y cinematográfico.
+# - Las pausas naturales al hablar (hasta PAUSA_MAX) y las respiraciones dentro de ellas se quedan.
+# - Una pausa más larga se acorta, no se borra: queda AIRE_ANTES antes de la palabra y AIRE_DESPUES
+#   después (medianas medidas en los reels de Coloreando Corazones hechos a mano en CapCut).
+# - Un corte que solo quita silencio y ahorra menos de AHORRO_MIN no se hace: no gana tiempo y
+#   vuelve el video brusco.
+PAUSA_MAX = 0.9
+AIRE_ANTES = 0.15
+AIRE_DESPUES = 0.20
+AHORRO_MIN = 0.5
+
+
+def planificar(palabras: list[dict], mapa: MapaEnergia | None = None, *, aire: float | None = None,
+               pausa_max: float = PAUSA_MAX, quitar_muletillas: bool = True, quitar_repetidas: bool = True,
                duracion_total: float | None = None, palabras_corte: list[str] | None = None,
                palmadas: list[float] | None = None, largo: bool = False,
                decisiones: dict | None = None) -> dict:
@@ -312,7 +324,8 @@ def planificar(palabras: list[dict], mapa: MapaEnergia | None = None, *, aire: f
             continue
         if previo is not None:
             hueco = p["inicio"] - palabras[previo]["fin"]
-            ruido_suelto = mapa is not None and hueco > 0.2 and mapa.hay_sonido(palabras[previo]["fin"] + 0.05,
+            # respiraciones y sonidos sueltos solo se quitan si la pausa ya es larga (orgánico)
+            ruido_suelto = mapa is not None and hueco > pausa_max and mapa.hay_sonido(palabras[previo]["fin"] + 0.05,
                                                                                 p["inicio"] - 0.05)
             if hueco <= pausa_max and not ruido_suelto:
                 tramos[-1]["fin_palabra"] = p["fin"]
@@ -330,8 +343,10 @@ def planificar(palabras: list[dict], mapa: MapaEnergia | None = None, *, aire: f
     for k, t in enumerate(tramos):
         izq_lim = palabras[t["palabras"][0] - 1]["fin"] if t["palabras"][0] > 0 else 0.0
         der_lim = palabras[t["palabras"][-1] + 1]["inicio"] if t["palabras"][-1] + 1 < len(palabras) else None
-        ini = max(t["inicio_palabra"] - aire, izq_lim)
-        fin = t["fin_palabra"] + aire
+        a_ini = AIRE_ANTES if aire is None else aire
+        a_fin = AIRE_DESPUES if aire is None else aire
+        ini = max(t["inicio_palabra"] - a_ini, izq_lim)
+        fin = t["fin_palabra"] + a_fin
         if der_lim is not None:
             fin = min(fin, der_lim)
         if duracion_total is not None:
@@ -339,17 +354,26 @@ def planificar(palabras: list[dict], mapa: MapaEnergia | None = None, *, aire: f
         if mapa is not None:
             ini = mapa.valle(ini, 0.06, limite_izq=izq_lim, limite_der=t["inicio_palabra"])
             fin = mapa.valle(fin, 0.06, limite_izq=t["fin_palabra"], limite_der=der_lim)
-        plan.append({"inicio": round(ini, 3), "fin": round(fin, 3),
+        plan.append({"inicio": round(ini, 3), "fin": round(fin, 3), "palabras": t["palabras"],
                      "texto": " ".join(palabras[i]["texto"] for i in t["palabras"])})
 
     # Fusiona tramos que quedaron solapados o pegados
+    # y también los separados por un silencio que no vale la pena cortar (ahorra menos de AHORRO_MIN
+    # y no hay ninguna palabra quitada en medio)
     final = []
     for s in plan:
-        if final and s["inicio"] <= final[-1]["fin"] + 0.01:
-            final[-1]["fin"] = max(final[-1]["fin"], s["fin"])
-            final[-1]["texto"] += " " + s["texto"]
-        else:
-            final.append(s)
+        if final:
+            entre = range(final[-1]["palabras"][-1] + 1, s["palabras"][0])
+            solo_silencio = all(quedan[i] for i in entre)
+            hueco = s["inicio"] - final[-1]["fin"]
+            if hueco <= 0.01 or (solo_silencio and hueco < AHORRO_MIN):
+                final[-1]["fin"] = max(final[-1]["fin"], s["fin"])
+                final[-1]["texto"] += " " + s["texto"]
+                final[-1]["palabras"] = final[-1]["palabras"] + s["palabras"]
+                continue
+        final.append(s)
+    for s in final:
+        s.pop("palabras", None)
     dur_orig = duracion_total or (palabras[-1]["fin"] if palabras else 0)
     dur_final = sum(s["fin"] - s["inicio"] for s in final)
     descartes.sort(key=lambda d: d["inicio"])

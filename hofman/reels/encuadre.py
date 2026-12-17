@@ -10,7 +10,7 @@ Siempre anclados en la cara: ese punto queda quieto y el resto se acerca, como u
 zooms.txt en la carpeta del reel, una línea por zoom:
   cuspide: sanación
   impacto: en paz
-  respira 1.1x 16s        (o «respira no»; por defecto va encendido)
+  respira 1.1x 16s        (apagado por defecto: Jose lo vio movido)
 También «golpe»/«empuje» con opciones («golpe 0.8s 1.2x cine: frase»).
 Los golpes llegan hasta 1,5 con video 4K y 1,3 con menos resolución, para que no se vea borroso.
 `punch` (opcional, --punch 1.15) alterna un zoom fijo por tramo, sin animación.
@@ -253,11 +253,13 @@ def ubicar_zooms(zooms: list[dict], palabras: list[dict], tramos: list[dict], zo
 
 
 def respira_de(zooms: list[dict]) -> dict | None:
-    """Ajustes de «respira» según zooms.txt (encendido por defecto)."""
-    r = dict(RESPIRA)
+    """Ajustes de «respira» según zooms.txt. Apagado por defecto: en la prueba del 17-dic-2026
+    Jose lo vio movido. Se enciende con una línea «respira» en zooms.txt."""
+    r = None
     for z in zooms:
         if z["tipo"] == "respira":
             if z.get("no"):
                 return None
+            r = dict(RESPIRA)
             r.update({k: z[k] for k in ("zoom", "periodo") if k in z})
     return r

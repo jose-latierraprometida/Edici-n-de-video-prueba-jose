@@ -135,6 +135,9 @@ def cmd_reel_cortes(a):
     (d / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"Plan: {d / 'plan.json'}")
     print(f"Duración: {plan['duracion_original_s']} s -> {plan['duracion_final_s']} s")
+    from .reels.control import revisar_plan
+    avisos = revisar_plan(plan, mapa)
+    print("Control: todo bien." if not avisos else "Control — revisar antes de entregar:\n  - " + "\n  - ".join(avisos))
     print("Queda:")
     for x in plan["tramos"]:
         print(f"  {x['inicio']:7.2f}-{x['fin']:7.2f}  {x['texto']}")
@@ -226,6 +229,12 @@ def cmd_reel_render(a):
     capa = tam = None
     if a.subtitulos:
         capa, tam = _capa_subtitulos(video, d, plan, info, a)
+    from .reels.control import revisar_render
+    from .color.cine import usa_mascara
+    avisos = revisar_render({"efectos": a.efectos, "desenfoque": usa_mascara(look.cine), "punch": a.punch,
+                             "respira": bool(a.vertical and encuadres and encuadres[0].get("respira"))})
+    for x in avisos:
+        print("Control:", x)
     sufijo = ("_vertical" if a.vertical else "") + ("_subs" if a.subtitulos else "") + ("_borrador" if a.borrador else "")
     salida = Path(a.o) if a.o else d / f"{video.stem}_reel{sufijo}.mov"
     hecho = renderizar_plan(video, plan, salida, info, luts, borrador=a.borrador, encuadres=encuadres,

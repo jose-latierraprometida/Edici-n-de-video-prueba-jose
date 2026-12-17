@@ -7,6 +7,21 @@ Editor de video personal de Jose, operado desde Claude Code en su Mac (MacBook P
 - Herramientas locales y gratuitas: ffmpeg, Python + numpy. Más adelante: mlx-whisper, MediaPipe, Remotion.
 - Antes de exportar algo largo, mostrar una vista previa y esperar el visto bueno.
 
+## Reglas de edición de Jose (no se negocian; cada una nació de un error real)
+Hofman tiene dos palabras mayores: **ORGÁNICO y CINEMATOGRÁFICO**.
+- **Cortes orgánicos:** no cortar pausas normales (hasta 0,9 s) ni respiraciones; las pausas largas se
+  acortan dejando 0,15 s antes y 0,2 s después; nunca un corte que solo quite silencio y ahorre < 0,5 s;
+  nunca dejar palabras sin terminar ni partes del guion que se pisen.
+- **Inicio:** el reel arranca con la voz. Nada de segundos muertos ni la persona mirando al camarógrafo.
+  No confiar en palabras de Whisper sin voz real (inventó un «la» sobre ruido).
+- **Guion:** revisar que cada frase quede completa y con sus conectores («con», «yo me siento muy»…).
+- **Zooms:** siempre anclados a la cara. Nunca zoom en cada corte. A cúspide (golpe 0,47 s→1,3),
+  B impacto (1,2 s→1,2, curva cine). «Respira» apagado: se vio movido.
+- **Sonido:** solo música, con entrada suave. Sin efectos sintéticos.
+- **Sin desenfoque de fondo** (Jose graba en modo cine cuando lo quiera).
+- **Antes de entregar:** leer el «Control» que imprimen `reel cortes` y `reel render` (hofman/reels/control.py)
+  y resolverlo; pruebas cortas (5-15 s) del momento en revisión; mandar cada archivo apenas esté listo.
+
 ## Estructura
 - `hofman/color/` transferencias (Apple Log, Rec.709), looks y LUT `.cube`; `proceso.py` aplica con ffmpeg.
 - `hofman/audio/revisar.py` revisión técnica de pistas de micrófono.

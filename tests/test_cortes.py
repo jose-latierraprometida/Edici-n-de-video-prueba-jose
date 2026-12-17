@@ -138,7 +138,7 @@ def test_zooms_cuspide_impacto_y_respira(tmp_path):
     zs = leer_zooms(tmp_path / "zooms.txt")
     assert respira_de(zs) == {"zoom": 1.08, "periodo": 20.0}
     assert respira_de([{"tipo": "respira", "no": True}]) is None
-    assert respira_de([]) == {"zoom": 1.1, "periodo": 16.0}
+    assert respira_de([]) is None  # apagado por defecto
     palabras = [{"texto": "hola", "inicio": 0.5, "fin": 0.8}, {"texto": "mundo", "inicio": 0.8, "fin": 1.2},
                 {"texto": "adiós", "inicio": 2.6, "fin": 3.0}]
     tramos = [{"inicio": 10, "fin": 12}, {"inicio": 20, "fin": 22}]
@@ -149,3 +149,24 @@ def test_zooms_cuspide_impacto_y_respira(tmp_path):
     e = {"duracion": 2, "fps": 30, "foco": (0.5, 0.4), "t_salida": 2.0, "respira": {"zoom": 1.1, "periodo": 16}}
     assert "cos(2*PI*(2.000+(in/30))/16.000)" in expresion_zoom(e)["x0"]
     assert "perspective" in filtro_encuadre(dict(e, ancho=1080, alto=1920, x=[(0, 0)], y=[(0, 0)]))
+
+
+def test_control_avisa_errores_ya_senalados():
+    from hofman.reels.control import revisar_plan, revisar_render
+    plan = {"tramos": [{"inicio": 0, "fin": 0.45, "texto": "la", "parte": 0},
+                       {"inicio": 0.7, "fin": 3, "texto": "sanación que", "parte": 0},
+                       {"inicio": 2.5, "fin": 5, "texto": "otra", "parte": 1}]}
+    av = " ".join(revisar_plan(plan))
+    assert "muy corto" in av and "no ahorra tiempo" in av and "mismo pedazo" in av
+    assert revisar_render({"efectos": False, "desenfoque": False, "punch": 1.0}) == []
+    assert len(revisar_render({"efectos": True, "desenfoque": True, "punch": 1.15, "respira": True})) == 4
+
+
+def test_cortes_organicos_no_cortan_pausas_normales():
+    ws = [{"texto": t, "inicio": a, "fin": b} for t, a, b in
+          [("la", 0, 0.3), ("verdad,", 0.3, 0.7), ("era", 1.2, 1.4), ("un", 1.4, 1.5), ("regalo", 1.5, 2.0),
+           ("después", 4.0, 4.5)]]
+    plan = planificar(ws)
+    assert len(plan["tramos"]) == 2  # la pausa de 0,5 s se queda; la de 2 s se acorta
+    a, b = plan["tramos"]
+    assert abs(a["fin"] - 2.2) < 0.01 and abs(b["inicio"] - 3.85) < 0.01  # 0,2 s después y 0,15 s antes
