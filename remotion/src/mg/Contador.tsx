@@ -2,9 +2,11 @@
 import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { POR_DEFECTO, PropsMG, SALIDA } from "./comun";
+import { useFuentes } from "../Subtitulos";
 
 export const Contador: React.FC<PropsMG & { valor?: number; prefijo?: string }> = (p) => {
   const q = { ...POR_DEFECTO, valor: 20, prefijo: "+", ...p };
+  useFuentes(q.fuentes);
   const f = useCurrentFrame();
   const { fps, width, durationInFrames } = useVideoConfig();
   const u = width / 1080;
