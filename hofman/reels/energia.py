@@ -113,3 +113,20 @@ class MapaEnergia:
                     q["inicio"], q["fin"] = round(max(ini, p["inicio"]), 3), round(min(fin, p["fin"]), 3)
             out.append(q)
         return out
+
+
+def asignar_hablantes(palabras: list[dict], ruta: Path, dominancia_db: float = 4.0) -> list[dict]:
+    """Con dos micrófonos (izquierdo/derecho), marca quién dijo cada palabra: "izq", "der" o None."""
+    x = leer_audio(ruta, 16000)
+    if x.shape[1] < 2:
+        return palabras
+    out = []
+    for p in palabras:
+        a, b = int(p["inicio"] * 16000), max(int(p["fin"] * 16000), int(p["inicio"] * 16000) + 160)
+        seg = x[a:b]
+        q = dict(p)
+        if len(seg):
+            l, r = (20 * np.log10(np.sqrt((seg[:, c] ** 2).mean()) + 1e-9) for c in (0, 1))
+            q["hablante"] = "izq" if l - r > dominancia_db else "der" if r - l > dominancia_db else None
+        out.append(q)
+    return out

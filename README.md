@@ -8,6 +8,7 @@ Editor de video personal que se maneja hablando con **Claude Code** en tu Mac. P
 - **Vista previa:** fotogramas antes/después para revisar el color antes de exportar.
 - **Exportar LUT `.cube`:** para usar el mismo look en DaVinci, Premiere o Final Cut.
 - **Reels (cortes automáticos):** transcribe palabra por palabra y quita silencios, muletillas, tartamudeos, tomas repetidas y frases al camarógrafo. Cada corte cae en el silencio exacto entre palabras gracias al mapa de energía. Di «corte» al grabar para descartar un intento fallido.
+- **Conversaciones largas:** con `--largo --dos-mics`, cada «corte» se analiza con varias pistas (turno de quien habla, contenido repetido con otras palabras, «marca») y los dudosos van a una **lista para revisar**; se deciden con `hofman reel decidir`.
 - **Vertical 9:16:** sigue la cara (detector YuNet de OpenCV) y alterna zooms entre cortes para que los saltos no se noten.
 - **Revisión de audio:** dice si cada micrófono quedó en su pista, si satura, el nivel y el ruido de fondo.
 

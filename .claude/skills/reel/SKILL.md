@@ -17,8 +17,21 @@ description: Editar un reel con Hofman: transcribir, quitar silencios, muletilla
    - Sin `--vertical`, conserva el formato original.
 6. **Final:** con su visto bueno, `hofman --proyecto P reel render VIDEO --vertical`.
 
+## Conversaciones largas (podcast, entrevistas)
+Usa `reel cortes VIDEO --largo --dos-mics` (dos micrófonos en estéreo). Con `--largo`, un «corte» solo se aplica
+solo si la confianza es alta; los dudosos quedan en **PARA REVISAR** sin borrar nada.
+
+Para cada elemento de la lista:
+1. Lee «Antes», «Se quitaría» y «Después» como lo haría un editor: ¿lo dicho después del «corte» reemplaza a lo que se quitaría?
+   ¿La sugerencia empieza en el lugar correcto o alguna «Otra opción» es mejor?
+2. Muéstraselo a Jose en pocas líneas: minuto, qué se quitaría y tu recomendación.
+3. Aplica lo que decida: `hofman reel decidir VIDEO --id ID --aceptar` · `--rechazar` · `--desde SEGUNDO`.
+Las decisiones quedan en `decisiones.json` y se respetan al recalcular.
+
 ## Cómo marca Jose sus errores al grabar
 - Dice **«corte»**: se descarta el intento en curso (hasta la última pausa larga).
 - Dice **«desde el principio»**: se descarta todo lo anterior.
 - Frases al camarógrafo («espera», «¿quedó?», «otra vez», «me equivoqué»…): se quitan solas.
 - Palmada (con `--palmada`): descarta el intento anterior.
+- **«Marca»** antes de un intento dudoso: si luego dice «corte», se borra exactamente desde «marca». La palabra «marca» nunca queda en el video.
+- Para saber desde dónde borrar, Hofman combina: «marca», repetición literal, mismo contenido dicho con otras palabras, turno de quien habla (dos micrófonos) y la última pausa.

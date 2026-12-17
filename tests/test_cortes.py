@@ -85,3 +85,43 @@ def test_palabra_suelta_en_frase_normal_no_se_quita():
 def test_pregunta_corta_al_camarografo_si_se_quita():
     ws = frase("lo primero es ahorrar.", 0) + frase("¿quedó?", 2) + frase("lo segundo es invertir.", 4)
     assert textos(planificar(ws)) == "lo primero es ahorrar. lo segundo es invertir."
+
+
+def con_hablante(ws, quien):
+    for w in ws:
+        w["hablante"] = quien
+    return ws
+
+
+def test_podcast_corte_por_turno_y_contenido():
+    # Ana pregunta; Jose responde mal, dice «corte» y lo reformula con otras palabras
+    ws = con_hablante(frase("y cómo empezaste con el negocio?", 0), "der")
+    ws += con_hablante(frase("bueno lo que más me costó fue dejar el trabajo y eh corte", 2.2), "izq")
+    ws += con_hablante(frase("lo más difícil para mí fue renunciar al trabajo.", 6.5), "izq")
+    plan = planificar(ws, largo=True)
+    assert textos(plan) == "y cómo empezaste con el negocio? lo más difícil para mí fue renunciar al trabajo."
+    assert "contenido+turno" in " ".join(d["motivo"] for d in plan["descartes"])
+
+
+def test_podcast_baja_confianza_va_a_revisar_sin_borrar():
+    ws = frase("hablamos de muchas cosas en la vida y todo eso corte", 0)
+    ws += frase("cambiando de tema te quería preguntar algo.", 5)
+    plan = planificar(ws, largo=True)
+    assert "hablamos de muchas cosas" in textos(plan)  # no se borró
+    r = plan["revisar"][0]
+    assert r["tipo"] == "corte" and r["confianza"] == "baja" and not r["aplicado"]
+    # Jose acepta la sugerencia
+    plan2 = planificar(ws, largo=True, decisiones={r["id"]: "aceptar"})
+    assert textos(plan2) == "cambiando de tema te quería preguntar algo."
+
+
+def test_marca_explicita():
+    ws = frase("esto queda. marca y ahora intento algo raro corte", 0) + frase("algo distinto.", 5)
+    assert textos(planificar(ws, largo=True)) == "esto queda. algo distinto."
+
+
+def test_rechazar_corte_deja_todo_menos_la_palabra():
+    ws = frase("todo esto vale corte", 0) + frase("seguimos.", 3)
+    r = planificar(ws, largo=True)["revisar"][0]
+    plan = planificar(ws, largo=True, decisiones={r["id"]: "rechazar"})
+    assert textos(plan) == "todo esto vale seguimos."

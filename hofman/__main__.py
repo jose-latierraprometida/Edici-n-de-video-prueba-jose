@@ -4,6 +4,7 @@ Opción común: --proyecto NOMBRE (carpeta en proyectos/) para usar la marca y l
 
   proyectos                          Lista los proyectos
   reel cortes VIDEO                  Transcribe y propone los cortes (plan.json + resumen)
+  reel decidir VIDEO --id X ...      Acepta, rechaza o ajusta un «corte» de la lista para revisar
   reel render VIDEO [--borrador]     Exporta el video con los cortes del plan y el color
   info VIDEO                         Datos técnicos (códec, fps, color, canales, peso)
   audio VIDEO                        ¿Cada micrófono en su pista? Niveles, saturación, ruido
@@ -116,9 +117,15 @@ def cmd_reel_cortes(a):
     t = cargar_o_transcribir(video, d, modelo=a.modelo, contexto=a.contexto)
     mapa = MapaEnergia.desde_audio(video, a.canal)
     palabras = mapa.afinar_palabras(t["palabras"])
+    if a.dos_mics:
+        from .reels.energia import asignar_hablantes
+        palabras = asignar_hablantes(palabras, video)
+    ruta_dec = d / "decisiones.json"
+    decisiones = json.loads(ruta_dec.read_text()) if ruta_dec.exists() else {}
     plan = planificar(palabras, mapa, duracion_total=resumen(video)["duracion_s"],
                       palmadas=mapa.palmadas(palabras) if a.palmada else None,
-                      quitar_repetidas=not a.conservar_repetidas)
+                      quitar_repetidas=not a.conservar_repetidas, largo=a.largo, decisiones=decisiones)
+    plan["opciones"] = {"largo": a.largo, "dos_mics": a.dos_mics, "palmada": a.palmada, "canal": a.canal}
     (d / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"Plan: {d / 'plan.json'}")
     print(f"Duración: {plan['duracion_original_s']} s -> {plan['duracion_final_s']} s")
@@ -129,10 +136,45 @@ def cmd_reel_cortes(a):
         print("Se quita:")
         for x in plan["descartes"]:
             print(f"  {x['inicio']:7.2f}-{x['fin']:7.2f}  [{x['motivo']}] {x['texto']}")
-    if plan.get("revisar"):
-        print("Para revisar:")
-        for x in plan["revisar"]:
-            print(f"  {x['inicio']:7.2f}-{x['fin']:7.2f}  [{x['motivo']}] {x['texto']}")
+    _imprimir_revisar(plan)
+
+
+def _mmss(t):
+    return f"{int(t // 60):02d}:{t % 60:05.2f}"
+
+
+def _imprimir_revisar(plan):
+    if not plan.get("revisar"):
+        return
+    print(f"\nPARA REVISAR ({len(plan['revisar'])}):")
+    for n, x in enumerate(plan["revisar"], 1):
+        if x.get("tipo") == "corte":
+            estado = "se aplicó" if x["aplicado"] else "NO se aplicó todavía"
+            print(f"\n  [{n}] «corte» en {_mmss(x['marca_s'])} · confianza {x['confianza']} ({x['fuente']}) · {estado}")
+            print(f"      Antes:         …{x['contexto_antes']}")
+            print(f"      Se quitaría:   {x['se_quitaria']}  (desde {_mmss(x['sugerencia']['inicio'])})")
+            print(f"      Después:       {x['contexto_despues']}…")
+            for k, v in x.get("alternativas", {}).items():
+                print(f"      Otra opción ({k}): desde {_mmss(v['inicio'])}: «{v['desde']}…»")
+            print(f"      Decidir: hofman reel decidir VIDEO --id {x['id']} --aceptar | --rechazar | --desde SEGUNDO")
+        else:
+            print(f"\n  [{n}] {_mmss(x['inicio'])}-{_mmss(x['fin'])} [{x['motivo']}] {x['texto']}")
+
+
+def cmd_reel_decidir(a):
+    video = Path(a.video)
+    d = _carpeta_reel(video, a)
+    ruta = d / "decisiones.json"
+    dec = json.loads(ruta.read_text()) if ruta.exists() else {}
+    dec[a.id] = "aceptar" if a.aceptar else "rechazar" if a.rechazar else float(a.desde)
+    ruta.write_text(json.dumps(dec, indent=1))
+    plan = json.loads((d / "plan.json").read_text())
+    op = plan.get("opciones", {})
+    print(f"Decisión guardada ({a.id}: {dec[a.id]}). Recalculando el plan…")
+    a2 = argparse.Namespace(video=a.video, salida=a.salida, proyecto=a.proyecto, modelo=None, contexto=None,
+                            canal=op.get("canal"), palmada=op.get("palmada", False), conservar_repetidas=False,
+                            largo=op.get("largo", False), dos_mics=op.get("dos_mics", False))
+    cmd_reel_cortes(a2)
 
 
 def cmd_reel_render(a):
@@ -208,7 +250,16 @@ def main(argv=None):
     s.add_argument("--canal", type=int, help="0 izquierdo, 1 derecho (si hay dos micrófonos)")
     s.add_argument("--palmada", action="store_true", help="una palmada descarta el intento anterior")
     s.add_argument("--conservar-repetidas", action="store_true")
+    s.add_argument("--largo", action="store_true",
+                   help="conversación/podcast: los «corte» dudosos no se aplican, van a la lista para revisar")
+    s.add_argument("--dos-mics", action="store_true", help="dos micrófonos en estéreo: usa los turnos de cada uno")
     s.set_defaults(f=cmd_reel_cortes)
+    s = reel.add_parser("decidir"); s.add_argument("video"); s.add_argument("--id", required=True)
+    s.add_argument("--salida"); s.add_argument("--proyecto", default=argparse.SUPPRESS)
+    g = s.add_mutually_exclusive_group(required=True)
+    g.add_argument("--aceptar", action="store_true"); g.add_argument("--rechazar", action="store_true")
+    g.add_argument("--desde", type=float, help="segundo exacto donde empieza lo que se quita")
+    s.set_defaults(f=cmd_reel_decidir)
     s = reel.add_parser("render"); comunes(s); s.add_argument("--plan"); s.add_argument("-o")
     s.add_argument("--borrador", action="store_true", help="baja resolución y rápido, para revisar")
     s.add_argument("--vertical", action="store_true", help="9:16 siguiendo la cara, con zoom entre cortes")

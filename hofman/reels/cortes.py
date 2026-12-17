@@ -73,24 +73,96 @@ def bloques(palabras: list[dict], pausa: float = 1.0) -> list[list[int]]:
     return out
 
 
-def _inicio_del_intento(palabras: list[dict], m: int, clave: set, bls: list[list[int]]) -> int:
-    """Desde qué palabra empezó el intento que se descarta con la marca en m.
+PALABRAS_MARCA = ["marca"]
+VACIAS = set("""a al algo como con de del el ella en es esa ese eso esta este esto fue ha la las le les lo los
+me mi mis muy no nos o para pero por que se si sin su sus te tu un una uno y ya yo""".split())
 
-    1) Si después de la marca se repite el comienzo del intento (lo normal al volver a empezar),
-       el intento empieza donde se dijeron esas mismas palabras por última vez antes de la marca.
-    2) Si no, desde la última pausa larga.
+
+def _raiz(w: str) -> str:
+    return w[:5]
+
+
+def _contenido(palabras, idx) -> list[str]:
+    return [_raiz(w) for w in (normal(palabras[i]["texto"]) for i in idx) if w and w not in VACIAS]
+
+
+def analizar_intento(palabras: list[dict], m: int, clave: set, bls: list[list[int]], desde_min: int = 0) -> dict:
+    """Dónde empezó el intento descartado por la marca en m, con varias pistas y una confianza.
+
+    Pistas: «marca» dicha antes · repetición literal · mismo contenido dicho distinto ·
+    turno de quien habla (con dos micrófonos) · última pausa larga.
     """
-    despues = [normal(p["texto"]) for p in palabras[m + 1: m + 6] if normal(p["texto"]) not in clave]
-    antes = [normal(p["texto"]) for p in palabras[: m]]
+    marcas_ini = {normal(x) for x in PALABRAS_MARCA}
+    pistas = {}
+    # a) «marca» explícita antes del corte
+    for j in range(m - 1, desde_min - 1, -1):
+        if normal(palabras[j]["texto"]) in marcas_ini:
+            pistas["marca"] = j
+            break
+    # b) repetición literal del comienzo
+    despues_idx = [i for i in range(m + 1, min(m + 16, len(palabras))) if normal(palabras[i]["texto"]) not in clave]
+    despues = [normal(palabras[i]["texto"]) for i in despues_idx[:5]]
+    antes = [normal(p["texto"]) for p in palabras[:m]]
     for n in (3, 2):
-        if len(despues) < n:
+        if "repeticion" in pistas or len(despues) < n:
             continue
-        clave_n = despues[:n]
-        for j in range(m - n, -1, -1):
-            if antes[j: j + n] == clave_n:
-                return j
-    bloque = next(b for b in bls if m in b)
-    return bloque[0]
+        for j in range(m - n, desde_min - 1, -1):
+            if antes[j: j + n] == despues[:n]:
+                pistas["repeticion"] = j
+                break
+    # c) mismo contenido dicho con otras palabras
+    nuevo = _contenido(palabras, despues_idx[:14])
+    if len(nuevo) >= 3:
+        mejor, mejor_j = 0.0, None
+        lim = max(desde_min, m - 120)
+        for j in range(m - 1, lim - 1, -1):
+            viejo = _contenido(palabras, range(j, m))
+            if not viejo:
+                continue
+            comun = len(set(viejo) & set(nuevo))
+            score = comun / max(len(set(nuevo)), 1)
+            if score > mejor + 0.05:
+                mejor, mejor_j = score, j
+        if mejor_j is not None and mejor >= 0.4:
+            # el intento empieza en la primera palabra con contenido compartido desde mejor_j
+            j = mejor_j
+            while j < m and (_raiz(normal(palabras[j]["texto"])) not in set(nuevo)):
+                j += 1
+            pistas["contenido"] = j
+    # d) turno de quien habla
+    quien = palabras[m].get("hablante")
+    if quien:
+        j = m
+        otro_seguidas = 0
+        while j - 1 >= desde_min:
+            h = palabras[j - 1].get("hablante")
+            if h != quien:
+                otro_seguidas += 1
+                if otro_seguidas > 2:  # más que un «ajá» del otro: ahí empezó el turno
+                    break
+            else:
+                otro_seguidas = 0
+            j -= 1
+        while j < m and palabras[j].get("hablante") != quien:
+            j += 1
+        pistas["turno"] = j
+    # e) última pausa larga
+    pistas["pausa"] = max(next(b for b in bls if m in b)[0], desde_min)
+
+    if "marca" in pistas:
+        inicio, conf, fuente = pistas["marca"], "alta", "marca"
+    elif "repeticion" in pistas:
+        inicio, conf, fuente = pistas["repeticion"], "alta", "repeticion"
+    elif "contenido" in pistas and "turno" in pistas and pistas["turno"] <= pistas["contenido"] <= pistas["turno"] + 6:
+        # lo dicho de nuevo coincide con el comienzo del turno: el intento empezó con el turno
+        inicio, conf, fuente = pistas["turno"], "alta", "contenido+turno"
+    elif "contenido" in pistas:
+        inicio, conf, fuente = pistas["contenido"], "media", "contenido"
+    elif "turno" in pistas:
+        inicio, conf, fuente = pistas["turno"], "media", "turno"
+    else:
+        inicio, conf, fuente = pistas["pausa"], "baja", "pausa"
+    return {"inicio": inicio, "confianza": conf, "fuente": fuente, "pistas": pistas}
 
 
 def frases(palabras: list[dict], pausa: float = 0.45) -> list[list[int]]:
@@ -124,8 +196,15 @@ def _repetida(a: list[str], b: list[str]) -> bool:
 def planificar(palabras: list[dict], mapa: MapaEnergia | None = None, *, aire: float = 0.08,
                pausa_max: float = 0.30, quitar_muletillas: bool = True, quitar_repetidas: bool = True,
                duracion_total: float | None = None, palabras_corte: list[str] | None = None,
-               palmadas: list[float] | None = None) -> dict:
-    """Devuelve el plan de edición: tramos a conservar (en segundos del video original) y lo descartado."""
+               palmadas: list[float] | None = None, largo: bool = False,
+               decisiones: dict | None = None) -> dict:
+    """Devuelve el plan de edición: tramos a conservar (en segundos del video original) y lo descartado.
+
+    largo=True (podcast/conversación): un «corte» solo se aplica solo si la confianza es alta;
+    los demás van a la lista «revisar» con su contexto. `decisiones` aplica lo decidido en esa lista:
+    {"<segundo de la marca>": "aceptar" | "rechazar" | <segundo de inicio>}.
+    """
+    decisiones = decisiones or {}
     descartes, revisar = [], []
     quedan = [True] * len(palabras)
 
@@ -153,10 +232,43 @@ def planificar(palabras: list[dict], mapa: MapaEnergia | None = None, *, aire: f
         anteriores = [i for i, p in enumerate(palabras) if p["fin"] <= t]
         if anteriores:
             marcas.append(anteriores[-1])
-    for m in sorted(set(marcas)):
-        motivo = "palmada: intento descartado" if normal(palabras[m]["texto"]) not in clave else "palabra clave «corte»"
-        inicio = _inicio_del_intento(palabras, m, clave, bls)
-        quitar(list(range(inicio, m + 1)), motivo)
+    def ctx(i0, i1):
+        return " ".join(p["texto"] for p in palabras[max(i0, 0):max(min(i1, len(palabras)), 0)])
+
+    marca_ini = {normal(x) for x in PALABRAS_MARCA}
+    ultimo = 0
+    for n_m, m in enumerate(sorted(set(marcas)), 1):
+        es_palmada = normal(palabras[m]["texto"]) not in clave
+        motivo = "palmada: intento descartado" if es_palmada else "palabra clave «corte»"
+        r = analizar_intento(palabras, m, clave, bls, desde_min=ultimo)
+        llave = f"{palabras[m]['fin']:.2f}"
+        decision = decisiones.get(llave)
+        inicio = r["inicio"]
+        if isinstance(decision, (int, float)):
+            inicio = next((i for i, p in enumerate(palabras) if p["inicio"] >= decision - 0.05), r["inicio"])
+        aplicar = decision in ("aceptar",) or isinstance(decision, (int, float)) or \
+            (decision is None and (not largo or r["confianza"] == "alta"))
+        if decision == "rechazar":
+            aplicar = False
+            quitar([m], motivo + " (solo la marca)") if not es_palmada else None
+        if aplicar:
+            quitar(list(range(inicio, m + 1)), f"{motivo} · confianza {r['confianza']} ({r['fuente']})")
+        if decision is None and r["confianza"] != "alta":
+            revisar.append({
+                "id": llave, "tipo": "corte", "confianza": r["confianza"], "fuente": r["fuente"],
+                "aplicado": aplicar, "marca_s": palabras[m]["fin"],
+                "sugerencia": {"inicio": palabras[inicio]["inicio"], "fin": palabras[m]["fin"]},
+                "se_quitaria": ctx(inicio, m + 1),
+                "contexto_antes": ctx(inicio - 25, inicio),
+                "contexto_despues": ctx(m + 1, m + 20),
+                "alternativas": {k: {"inicio": palabras[v]["inicio"], "desde": ctx(v, v + 8)}
+                                 for k, v in r["pistas"].items() if v != inicio},
+            })
+        ultimo = m + 1
+    # la palabra «marca» nunca queda en el video
+    for i, p in enumerate(palabras):
+        if normal(p["texto"]) in marca_ini:
+            quitar([i], "palabra «marca»")
 
     # 3) Frases dirigidas al camarógrafo
     for g in frases(palabras):
