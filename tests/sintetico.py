@@ -32,7 +32,7 @@ def clip_applelog(ruta: Path, seg: int = 4, ancho: int = 640, alto: int = 360, f
     subprocess.run(
         ["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb48le", "-s", f"{ancho}x{alto}",
          "-r", str(fps), "-i", "-", "-f", "lavfi", "-i", a,
-         "-vf", "scale=out_color_matrix=bt2020:out_range=tv,format=yuv420p10le",
+         "-vf", "scale=out_color_matrix=bt2020:out_range=tv,format=yuv420p10le,setparams=color_primaries=bt2020:colorspace=bt2020nc:range=tv",
          "-c:v", "libx265", "-x265-params", "log-level=error", "-crf", "16", "-tag:v", "hvc1",
          "-color_primaries", "bt2020", "-colorspace", "bt2020nc", "-color_trc", "unknown",
          "-c:a", "aac", "-shortest", str(ruta)],
