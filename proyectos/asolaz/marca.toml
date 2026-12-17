@@ -5,7 +5,8 @@ look = "asolaz"
 [tipografia]
 titulos = "Archivo"
 cuerpo = "Archivo"
-acento = "Stinger"   # palabras o frases de énfasis. Archivo en proyectos/asolaz/fuentes/ (no está en Google Fonts)
+acento = "Stinger Wide"   # palabras o frases de énfasis. Archivos en proyectos/asolaz/fuentes/ (no está en Google Fonts)
+# Licencia: los archivos actuales son Trial (uso personal). Para publicar, licencia comercial de Zetafonts.
 
 [colores]
 borgona = "#8A1024"
@@ -33,5 +34,6 @@ animacion = "pop"
 max_palabras = 3
 # Acentos (frases en acentos.txt de cada reel): Stinger en durazno, más grande
 acento_color = "#F4D3B4"
-acento_escala = 1.4
+acento_escala = 1.0
+acento_peso = 700
 acento_mayusculas = false

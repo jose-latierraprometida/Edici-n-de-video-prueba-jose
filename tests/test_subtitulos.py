@@ -44,7 +44,7 @@ def test_frase_de_acento_va_sola():
 
 
 def test_asolaz_usa_stinger_de_acento():
-    assert estilo_de(proyecto.cargar("asolaz"))["acento_fuente"] == "Stinger"
+    assert estilo_de(proyecto.cargar("asolaz"))["acento_fuente"] == "Stinger Wide"
 
 
 def test_fuente_local_elige_el_ancho_exacto(tmp_path):
