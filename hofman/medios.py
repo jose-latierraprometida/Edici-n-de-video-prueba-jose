@@ -1,0 +1,68 @@
+"""Lectura de archivos de video con ffprobe."""
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+
+def requiere(programa: str):
+    if not shutil.which(programa):
+        raise SystemExit(f"Falta '{programa}'. En Mac: brew install ffmpeg")
+
+
+def sondear(ruta: Path) -> dict:
+    requiere("ffprobe")
+    salida = subprocess.run(
+        ["ffprobe", "-v", "error", "-print_format", "json", "-show_streams", "-show_format", str(ruta)],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    return json.loads(salida)
+
+
+def _fps(texto: str) -> float:
+    a, _, b = texto.partition("/")
+    return float(a) / float(b or 1) if float(b or 1) else 0.0
+
+
+def resumen(ruta: Path) -> dict:
+    d = sondear(ruta)
+    video = next((s for s in d["streams"] if s["codec_type"] == "video"), None)
+    audios = [s for s in d["streams"] if s["codec_type"] == "audio"]
+    tam = int(d["format"].get("size", 0))
+    dur = float(d["format"].get("duration", 0))
+    r = {
+        "archivo": str(ruta),
+        "duracion_s": round(dur, 2),
+        "tamano_mb": round(tam / 1e6, 1),
+        "mb_por_minuto": round(tam / 1e6 / (dur / 60), 1) if dur else None,
+        "audio": [
+            {"codec": a.get("codec_name"), "canales": a.get("channels"),
+             "disposicion": a.get("channel_layout"), "muestreo_hz": int(a.get("sample_rate", 0))}
+            for a in audios
+        ],
+    }
+    if video:
+        r["video"] = {
+            "codec": video.get("codec_name"),
+            "resolucion": f'{video.get("width")}x{video.get("height")}',
+            "fps": round(_fps(video.get("avg_frame_rate", "0/1")), 3),
+            "pix_fmt": video.get("pix_fmt"),
+            "bits": 10 if "10" in (video.get("pix_fmt") or "") else 8,
+            "rango": video.get("color_range"),
+            "matriz": video.get("color_space"),
+            "primarios": video.get("color_primaries"),
+            "transferencia": video.get("color_transfer"),
+            "rotacion": next((sd.get("rotation") for sd in video.get("side_data_list", []) if "rotation" in sd), 0),
+        }
+    return r
+
+
+def detectar_entrada(info: dict) -> tuple[str, str]:
+    """Adivina el perfil de color de la cámara. Devuelve (entrada, explicación)."""
+    v = info.get("video") or {}
+    trc, prim = v.get("transferencia"), v.get("primarios")
+    if trc in ("arib-std-b67", "smpte2084"):
+        return "hdr", "El video es HDR (HLG/Dolby Vision). Desactiva HDR en la cámara; Hofman trabaja con LOG o Rec.709."
+    if prim == "bt2020":
+        return "applelog", "Primarios Rec.2020 sin HDR: lo trato como Apple Log. Si no lo es, usa --entrada."
+    return "rec709", "Video normal (Rec.709)."

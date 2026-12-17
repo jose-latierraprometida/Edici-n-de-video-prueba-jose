@@ -1,0 +1,85 @@
+"""Aplicar el color a videos e imágenes con ffmpeg."""
+import shutil
+import subprocess
+from pathlib import Path
+
+from ..medios import requiere
+
+
+def _esc(ruta: Path) -> str:
+    s = str(Path(ruta).resolve())
+    return "'" + s.replace("\\", "\\\\").replace("'", "'\\''").replace(":", "\\:") + "'"
+
+
+def cadena_color(luts: list[Path], matriz: str | None, rango: str | None) -> str:
+    """Filtro: YUV de cámara -> RGB 16 bits -> LUTs -> (sale en RGB)."""
+    m = {"bt2020nc": "bt2020", "bt2020c": "bt2020", "bt709": "bt709", "smpte170m": "bt601"}.get(matriz or "", "auto")
+    rg = {"tv": "tv", "pc": "pc"}.get(rango or "", "tv")
+    partes = [f"scale=in_color_matrix={m}:in_range={rg}", "format=rgb48le"]
+    partes += [f"lut3d=file={_esc(l)}:interp=tetrahedral" for l in luts]
+    return ",".join(partes)
+
+
+def _salida_yuv() -> str:
+    return "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le"
+
+
+def codificador() -> list[str]:
+    encs = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True).stdout
+    if "hevc_videotoolbox" in encs:  # Mac: usa el chip de Apple
+        return ["-c:v", "hevc_videotoolbox", "-q:v", "70", "-profile:v", "main10", "-tag:v", "hvc1"]
+    return ["-c:v", "libx265", "-crf", "18", "-preset", "medium", "-tag:v", "hvc1"]
+
+
+def renderizar(video: Path, salida: Path, luts: list[Path], info: dict, desde=None, duracion=None):
+    requiere("ffmpeg")
+    v = info.get("video", {})
+    filtro = cadena_color(luts, v.get("matriz"), v.get("rango")) + "," + _salida_yuv()
+    cmd = ["ffmpeg", "-hide_banner", "-y"]
+    if desde is not None:
+        cmd += ["-ss", str(desde)]
+    cmd += ["-i", str(video)]
+    if duracion is not None:
+        cmd += ["-t", str(duracion)]
+    cmd += ["-map", "0:v:0", "-map", "0:a?", "-vf", filtro, *codificador(),
+            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+            "-c:a", "copy", str(salida)]
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(cmd, check=True)
+    return salida
+
+
+def fotograma(video: Path, t: float, salida: Path, luts: list[Path], info: dict,
+              ancho: int = 960, comparar: bool = True):
+    """PNG del instante t. Con comparar=True: original a la izquierda, con color a la derecha."""
+    requiere("ffmpeg")
+    v = info.get("video", {})
+    color = cadena_color(luts, v.get("matriz"), v.get("rango"))
+    base = cadena_color([], v.get("matriz"), v.get("rango"))
+    esc = f"scale={ancho}:-2"
+    if comparar:
+        grafo = f"[0:v]split[a][b];[a]{base},{esc},format=rgb24[o];[b]{color},{esc},format=rgb24[c];[o][c]hstack"
+    else:
+        grafo = f"[0:v]{color},{esc},format=rgb24"
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{t:.3f}", "-i", str(video),
+                    "-frames:v", "1", "-filter_complex", grafo, str(salida)], check=True)
+    return salida
+
+
+def mosaico(imagenes: list[Path], salida: Path, columnas: int = 1):
+    """Une varias PNG en una sola (en filas)."""
+    if len(imagenes) == 1:
+        shutil.copy(imagenes[0], salida)
+        return salida
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
+    for im in imagenes:
+        cmd += ["-i", str(im)]
+    n = len(imagenes)
+    def pos(k, letra):
+        return "+".join([f"{letra}0"] * k) or "0"
+    disposicion = "|".join(f"{pos(i % columnas, 'w')}_{pos(i // columnas, 'h')}" for i in range(n))
+    cmd += ["-filter_complex", f"{''.join(f'[{i}:v]' for i in range(n))}xstack=inputs={n}:layout={disposicion}:fill=black",
+            str(salida)]
+    subprocess.run(cmd, check=True)
+    return salida

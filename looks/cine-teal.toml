@@ -1,0 +1,8 @@
+# Sombras verdeazuladas y altas luces naranjas: cine comercial.
+contraste = 0.3
+saturacion = 0.92
+negros = 0.02
+sombras_color = "#1f5a63"
+sombras_fuerza = 0.16
+altas_color = "#f2a766"
+altas_fuerza = 0.10

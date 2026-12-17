@@ -1,0 +1,9 @@
+# Cálido y suave, piel cuidada, negros apenas levantados.
+temperatura = 0.25
+contraste = 0.22
+saturacion = 0.9
+negros = 0.025
+sombras_color = "#2b3a44"
+sombras_fuerza = 0.10
+altas_color = "#f4cfa8"
+altas_fuerza = 0.10

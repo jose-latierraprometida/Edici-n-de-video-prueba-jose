@@ -1,0 +1,17 @@
+# Marca A solaz. Fuente: hoja de estilos de asolaz.com (17-dic-2026). Confirmar con el manual de marca.
+nombre = "A solaz"
+look = "asolaz"
+
+[tipografia]
+titulos = "Archivo"
+cuerpo = "Archivo"
+
+[colores]
+borgona = "#8A1024"
+borgona_profundo = "#310107"
+vino_oscuro = "#4D0720"
+crema = "#F5EBE3"
+durazno = "#F4D3B4"
+rosa_palo = "#C08C7F"
+oscuro = "#1A0A0E"
+texto = "#1F1417"

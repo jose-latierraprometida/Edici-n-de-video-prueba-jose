@@ -1,0 +1,19 @@
+[project]
+name = "hofman"
+version = "0.1.0"
+description = "Hofman: editor de video personal con IA (Claude Code)"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+hofman = "hofman.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["hofman*"]

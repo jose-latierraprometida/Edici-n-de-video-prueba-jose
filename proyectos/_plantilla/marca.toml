@@ -1,0 +1,11 @@
+# Copia esta carpeta como proyectos/<nombre>/ y completa los datos de la marca.
+nombre = "Nueva marca"
+look = "natural"          # look por defecto: uno de looks/ (globales) o de este proyecto
+
+[tipografia]
+titulos = "Archivo"
+cuerpo = "Archivo"
+
+[colores]
+principal = "#000000"
+secundario = "#FFFFFF"

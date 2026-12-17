@@ -1,0 +1,11 @@
+# A solaz: cálido e íntimo, con la paleta de la marca
+# (borgoña profundo #310107 en sombras, durazno #F4D3B4 en altas luces).
+temperatura = 0.18
+contraste = 0.2
+saturacion = 0.9
+negros = 0.03
+blancos = 0.98
+sombras_color = "#310107"
+sombras_fuerza = 0.10
+altas_color = "#F4D3B4"
+altas_fuerza = 0.12
