@@ -29,7 +29,7 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
         sw, sh = (int(x) for x in v["resolucion"].split("x"))
         if abs(v.get("rotacion") or 0) in (90, 270):
             sw, sh = sh, sw
-        partes.append(f"[{idx_mascara}:v]scale={sw}:{sh},format=gray"
+        partes.append(f"[{idx_mascara}:v]format=yuv444p,scale={sw}:{sh}"
                       + (",scale=-2:720" if borrador and not encuadres else "")
                       + f",split={n}" + "".join(f"[m{i}]" for i in range(n)))
     for i, t in enumerate(tramos):

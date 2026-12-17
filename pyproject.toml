@@ -9,7 +9,7 @@ dependencies = ["numpy>=1.26", "scipy>=1.11", "opencv-python-headless>=4.9"]
 dev = ["pytest>=8"]
 mac = ["mlx-whisper>=0.4"]
 otros = ["faster-whisper>=1.1"]
-cine = ["mediapipe>=0.10"]   # fondo desenfocado (look de cámara de cine)
+cine = ["mediapipe>=0.10", "onnxruntime>=1.17", "huggingface_hub>=0.20"]   # fondo desenfocado (look de cámara de cine)
 
 [project.scripts]
 hofman = "hofman.__main__:main"

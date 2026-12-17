@@ -1,7 +1,8 @@
 """Look de cámara de cine: que un video de teléfono se sienta grabado con cámara grande.
 
 Sección [cine] de un look (valores 0 a 1; sutil ≈ 0.2-0.5):
-  fondo    = 0.5   # desenfoque del fondo con máscara de persona (lente abierto)
+  fondo    = 0.5   # desenfoque del fondo según la distancia (persona + profundidad)
+  caida    = 0.6   # cómo crece el desenfoque con la distancia: menor = más gradual
   nitidez  = 0.3   # quita la nitidez artificial del teléfono
   verdes   = 0.3   # verdes menos saturados para que la piel resalte
   halation = 0.15  # halo rojizo de película en los bordes muy claros
@@ -30,10 +31,7 @@ def filtro(cine: dict, ancho: int, alto: int, entrada: str, mascara: str | None,
     actual = "[cn0]"
     partes.append(f"{entrada}{','.join(cad)}{actual}")
     if g("fondo") and mascara:
-        s = (4 + 16 * min(g("fondo"), 1)) * u
-        partes.append(f"{actual}split[cnf][cnn];[cnf]gblur=sigma={s:.1f}[cnb];"
-                      f"{mascara}format=gray,scale={ancho}:{alto},format=gbrp16le[cnm];"
-                      f"[cnb][cnn][cnm]maskedmerge[cn1]")
+        partes += _fondo(actual, mascara, "[cn1]", g("fondo"), ancho, alto, u, float(cine.get("caida", 0.6)))
         actual = "[cn1]"
     if g("halation"):
         k = min(g("halation"), 1) * 0.7
@@ -48,3 +46,31 @@ def filtro(cine: dict, ancho: int, alto: int, entrada: str, mascara: str | None,
         actual = "[cn3]"
     partes.append(f"{actual}null{salida}")
     return partes
+
+
+def _fondo(entrada: str, mapa: str, salida: str, fuerza: float, ancho: int, alto: int, u: float,
+           caida: float = 0.6) -> list[str]:
+    """Desenfoque en dos niveles guiado por el mapa de foco (Y) y la persona (U).
+
+    El fondo se desenfoca «sin la persona» (promedio ponderado: desenfoque(img·w) / desenfoque(w),
+    con w = fondo), así los bordes claros de la persona no se derraman sobre el fondo (sin halo).
+    """
+    f = min(fuerza, 1)
+    s1, s2 = (2 + 5 * f) * u, (5 + 18 * f) * u
+    p = [f"{mapa}format=yuv444p,scale={ancho}:{alto},format=yuv444p,extractplanes=u+v[fu][fv]",
+         "[fu]split[fu1][fu2]",
+         "[fu1]negate,format=gbrp16le,split=4[w1][w2][w3][w4]",
+         # foco = máx(persona, cercanía^caída)
+         f"[fv]lut=c0='255*pow(val/255,{caida:.3f})'[fc];[fu2][fc]blend=all_mode=lighten,split[fya][fyb]",
+         "[fya]lut=c0='clip(2*val,0,255)',format=gbrp16le[fa]",
+         "[fyb]lut=c0='clip(2*val-255,0,255)',format=gbrp16le[fb]",
+         f"{entrada}split=3[nit][x1][x2]"]
+    for k, (s, wa, wb) in enumerate(((s1, "[w1]", "[w2]"), (s2, "[w3]", "[w4]")), start=1):
+        p.append(f"[x{k}]{wa}blend=all_mode=multiply,gblur=sigma={s:.1f}[p{k}]")
+        p.append(f"{wb}gblur=sigma={s:.1f},split[d{k}a][d{k}b]")
+        p.append(f"[p{k}][d{k}a]blend=all_mode=darken,format=gbrp[n{k}]")
+        # la división de ffmpeg se desborda en 16 bits; en 8 bits es exacta y el fondo ya va desenfocado
+        p.append(f"[d{k}b]format=gbrp[e{k}];[n{k}][e{k}]blend=all_mode=divide,format=gbrp16le[l{k}]")
+    p.append("[l2][l1][fa]maskedmerge[cerca]")
+    p.append(f"[cerca][nit][fb]maskedmerge{salida}")
+    return p

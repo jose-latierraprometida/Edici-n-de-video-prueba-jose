@@ -231,10 +231,10 @@ def _mascara(video: Path, d: Path, info: dict, look):
     from .color.cine import usa_mascara
     if not usa_mascara(look.cine):
         return None
-    ruta = d / "mascara.mkv"
+    ruta = d / "foco.mkv"
     if not ruta.exists():
         from .color.mascara import generar
-        print("Separando a la persona del fondo (MediaPipe)…")
+        print("Calculando persona y profundidad para el desenfoque (MediaPipe + Depth Anything)…")
         generar(video, info, ruta)
     return ruta
 

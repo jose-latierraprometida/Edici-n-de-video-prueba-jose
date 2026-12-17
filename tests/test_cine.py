@@ -17,3 +17,12 @@ def test_filtro_encadena_y_termina_en_salida():
 def test_sin_mascara_no_desenfoca_fondo():
     g = ";".join(filtro({"fondo": 0.5}, 1080, 1920, "[vc]", None, "[o]"))
     assert "maskedmerge" not in g
+
+
+def test_foco_por_profundidad():
+    import numpy as np
+    from hofman.color.mascara import foco_por_profundidad
+    prof = np.array([[10.0, 9.5, 6.0, 2.0]])     # persona, piso a sus pies, arbusto, cielo
+    persona = np.array([[1.0, 0.0, 0.0, 0.0]])
+    f = foco_por_profundidad(prof, persona)[0]
+    assert f[0] == 1 and f[1] == 1 and 0.6 < f[2] < 0.85 and f[3] < 0.5

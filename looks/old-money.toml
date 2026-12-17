@@ -17,6 +17,7 @@ grano = 0.10
 # Cámara de cine: fondo desenfocado y textura de cámara grande (ver hofman/color/cine.py)
 [cine]
 fondo = 0.5
+caida = 0.6
 nitidez = 0.3
 verdes = 0.3
 halation = 0.15
