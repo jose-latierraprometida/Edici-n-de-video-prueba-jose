@@ -58,8 +58,9 @@ export const Subtitulos: React.FC<PropsSubtitulos> = ({ estilo, grupos, fuentes 
   const tamano = estilo.tamano * (ac ? estilo.acento_escala : 1);
   const mayus = ac ? estilo.acento_mayusculas : estilo.mayusculas;
   const colorAcento = estilo.acento_color || estilo.color_activo;
+  const k = estilo.sombra_fuerza ?? 1;
   const sombra = estilo.sombra
-    ? "0 2px 4px rgba(0,0,0,0.55), 0 6px 22px rgba(0,0,0,0.5)"
+    ? `0 2px 4px rgba(0,0,0,${Math.min(0.55 * k, 0.9)}), 0 0 ${Math.round(16 * k)}px rgba(0,0,0,${Math.min(0.45 * k, 0.85)}), 0 6px ${Math.round(30 * k)}px rgba(0,0,0,${Math.min(0.4 * k, 0.75)})`
     : "none";
   return (
     <AbsoluteFill>

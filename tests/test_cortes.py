@@ -125,3 +125,8 @@ def test_rechazar_corte_deja_todo_menos_la_palabra():
     r = planificar(ws, largo=True)["revisar"][0]
     plan = planificar(ws, largo=True, decisiones={r["id"]: "rechazar"})
     assert textos(plan) == "todo esto vale seguimos."
+
+
+def test_palabra_corta_real_no_es_tartamudeo():
+    ws = frase("si uno ama realmente a alguien", 0)
+    assert textos(planificar(ws)) == "si uno ama realmente a alguien"

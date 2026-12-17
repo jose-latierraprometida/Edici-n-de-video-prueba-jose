@@ -19,7 +19,7 @@ ESTILOS = RAIZ / "estilos"
 
 ESTILO_BASE = {
     "fuente": "Inter", "peso": 800, "tamano": 88, "color": "#FFFFFF", "color_activo": "#FFD54A",
-    "fondo_activo": "", "borde_color": "#000000", "borde": 0, "sombra": True, "posicion_y": 0.70,
+    "fondo_activo": "", "borde_color": "#000000", "borde": 0, "sombra": True, "sombra_fuerza": 1.0, "posicion_y": 0.70,
     "mayusculas": False, "animacion": "pop",
     # agrupación
     "max_palabras": 3, "max_letras": 18, "pausa_corte": 0.35,
@@ -252,7 +252,7 @@ def renderizar_capa(grupos: list[dict], estilo: dict, ancho: int, alto: int, fps
         "fuentes": fuentes,
         "ancho": ancho, "alto": alto, "fps": fps, "duracion_s": duracion,
         "estilo": {k: estilo[k] for k in ("fuente", "peso", "tamano", "color", "color_activo", "fondo_activo",
-                                          "borde_color", "borde", "sombra", "posicion_y", "mayusculas", "animacion",
+                                          "borde_color", "borde", "sombra", "sombra_fuerza", "posicion_y", "mayusculas", "animacion",
                                           "acento_fuente", "acento_peso", "acento_color", "acento_escala",
                                           "acento_mayusculas")},
         "grupos": grupos,

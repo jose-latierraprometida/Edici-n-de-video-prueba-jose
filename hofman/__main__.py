@@ -122,9 +122,15 @@ def cmd_reel_cortes(a):
         palabras = asignar_hablantes(palabras, video)
     ruta_dec = d / "decisiones.json"
     decisiones = json.loads(ruta_dec.read_text()) if ruta_dec.exists() else {}
-    plan = planificar(palabras, mapa, duracion_total=resumen(video)["duracion_s"],
-                      palmadas=mapa.palmadas(palabras) if a.palmada else None,
-                      quitar_repetidas=not a.conservar_repetidas, largo=a.largo, decisiones=decisiones)
+    opciones = dict(palmadas=mapa.palmadas(palabras) if a.palmada else None,
+                    quitar_repetidas=not a.conservar_repetidas, largo=a.largo, decisiones=decisiones)
+    if (d / "guion.txt").exists():
+        from .reels.guion import leer_guion, planificar_guion
+        partes = leer_guion(d / "guion.txt")
+        print(f"Usando guion.txt ({len(partes)} partes, en ese orden).")
+        plan = planificar_guion(palabras, mapa, partes, **opciones)
+    else:
+        plan = planificar(palabras, mapa, duracion_total=resumen(video)["duracion_s"], **opciones)
     plan["opciones"] = {"largo": a.largo, "dos_mics": a.dos_mics, "palmada": a.palmada, "canal": a.canal}
     (d / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"Plan: {d / 'plan.json'}")
@@ -207,8 +213,14 @@ def cmd_reel_render(a):
         capa, tam = _capa_subtitulos(video, d, plan, info, a)
     sufijo = ("_vertical" if a.vertical else "") + ("_subs" if a.subtitulos else "") + ("_borrador" if a.borrador else "")
     salida = Path(a.o) if a.o else d / f"{video.stem}_reel{sufijo}.mov"
-    print(renderizar_plan(video, plan, salida, info, luts, borrador=a.borrador, encuadres=encuadres,
-                          capa=capa, tam_salida=tam, acabado=look.acabado))
+    hecho = renderizar_plan(video, plan, salida, info, luts, borrador=a.borrador, encuadres=encuadres,
+                            capa=capa, tam_salida=tam, acabado=look.acabado)
+    if a.musica:
+        from .sonido.sonorizar import sonorizar
+        final = Path(hecho).with_name(Path(hecho).stem + f"_{a.musica}.mp4")
+        hecho = sonorizar(Path(hecho), d, plan, a.musica, final, pista=a.pista, pista_desde=a.pista_desde,
+                          estilo_musica=a.tono, efectos=not a.sin_efectos)
+    print(hecho)
 
 
 def _capa_subtitulos(video, d, plan, info, a):
@@ -300,6 +312,12 @@ def main(argv=None):
     s.add_argument("--borrador", action="store_true", help="baja resolución y rápido, para revisar")
     s.add_argument("--vertical", action="store_true", help="9:16 siguiendo la cara, con zoom entre cortes")
     s.add_argument("--subtitulos", action="store_true", help="subtítulos con el estilo de la marca (Remotion)")
+    s.add_argument("--musica", choices=["hofman", "pista", "instagram", "voz"],
+                   help="sonido final: música de Hofman, una pista con licencia, sin música (para Instagram) o solo voz")
+    s.add_argument("--pista", help="canción con licencia para --musica pista")
+    s.add_argument("--pista-desde", type=float, default=0.0, help="segundo de la canción donde empezar")
+    s.add_argument("--tono", default="emotiva", help="carácter de la música de Hofman: emotiva, esperanza, intima")
+    s.add_argument("--sin-efectos", action="store_true", help="no agregar efectos de sonido")
     s.add_argument("--estilo", help="estilo de subtítulos de estilos/ (p. ej. old-money); por defecto, el de la marca")
     s.add_argument("--punch", type=float, default=1.15, help="zoom de los tramos alternos (1 = sin zoom)")
     s.set_defaults(f=cmd_reel_render)

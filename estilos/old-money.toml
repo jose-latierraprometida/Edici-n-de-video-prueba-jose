@@ -7,6 +7,7 @@ color = "#F3EFE6"          # marfil
 color_activo = "#C9B48A"   # dorado suave
 fondo_activo = ""
 sombra = true
+sombra_fuerza = 1.8   # más fuerte: el texto claro debe leerse sobre ropa o fondos claros
 posicion_y = 0.72
 mayusculas = false
 animacion = "pop"

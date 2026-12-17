@@ -57,8 +57,9 @@ def tartamudeos(palabras: list[dict]) -> list[int]:
         if not a:
             continue
         pegadas = palabras[i + 1]["inicio"] - palabras[i]["fin"] < 0.6
-        if pegadas and (a == b or (len(a) <= 3 and b.startswith(a) and len(b) > len(a))
-                        or palabras[i]["texto"].rstrip().endswith("-")):
+        # «ca- casa» es sílaba cortada, pero «a alguien» o «de decir» son palabras reales: no se tocan
+        cortada = len(a) <= 3 and b.startswith(a) and len(b) > len(a) and a not in VACIAS
+        if pegadas and (a == b or cortada or palabras[i]["texto"].rstrip().endswith("-")):
             fuera.append(i)
     return fuera
 
