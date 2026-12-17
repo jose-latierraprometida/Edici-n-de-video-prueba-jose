@@ -71,8 +71,10 @@ def detectar_entrada(info: dict) -> tuple[str, str]:
     """Adivina el perfil de color de la cámara. Devuelve (entrada, explicación)."""
     v = info.get("video") or {}
     trc, prim = v.get("transferencia"), v.get("primarios")
-    if trc in ("arib-std-b67", "smpte2084"):
-        return "hdr", "El video es HDR (HLG/Dolby Vision). Desactiva HDR en la cámara; Hofman trabaja con LOG o Rec.709."
+    if trc == "arib-std-b67":
+        return "hlg", "HDR HLG (cámara normal del iPhone): lo paso a Rec.709 con curva fílmica."
+    if trc == "smpte2084":
+        return "hdr", "El video es HDR PQ. Hofman trabaja con HLG, LOG o Rec.709."
     if prim == "bt2020":
         return "applelog", "Primarios Rec.2020 sin HDR: lo trato como Apple Log. Si no lo es, usa --entrada."
     return "rec709", "Video normal (Rec.709)."

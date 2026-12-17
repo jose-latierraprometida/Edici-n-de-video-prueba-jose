@@ -83,7 +83,7 @@ def aplicar_look(v, look: Look):
     return np.clip(v, 0, 1)
 
 
-ENTRADAS = ("applelog", "rec709")
+ENTRADAS = ("applelog", "hlg", "rec709")
 
 
 def transformar(rgb, entrada: str, look: Look):
@@ -92,6 +92,11 @@ def transformar(rgb, entrada: str, look: Look):
         lin = tf.applelog_a_lineal(rgb) @ tf.M_2020_A_709.T
         lin = _balance(np.clip(lin, 0, None), look)
         pantalla = tf.lineal_a_rec709(tf.mapeo_tonal(lin))
+    elif entrada == "hlg":
+        lin = tf.hlg_a_lineal(rgb) @ tf.M_2020_A_709.T
+        lin = _balance(np.clip(lin, 0, None), look)
+        # el iPhone expone HLG con mucho margen arriba: menos exposición para conservar cielos y nubes
+        pantalla = tf.lineal_a_rec709(tf.mapeo_tonal(lin, exposicion=tf.HLG_EXPOSICION))
     elif entrada == "rec709":
         lin = _balance(tf.rec709_a_lineal(rgb), look)
         pantalla = tf.lineal_a_rec709(lin)

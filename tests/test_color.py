@@ -45,3 +45,13 @@ def test_proyecto_asolaz():
     assert p.look_por_defecto == "asolaz"
     assert "asolaz" in p.looks() and "natural" in p.looks()
     assert proyecto.cargar(None).buscar_look("asolaz") is None  # el look de la marca no es global
+
+
+def test_hlg_gris_y_continuidad():
+    import numpy as np
+    from hofman.color import transfer as tf
+    assert abs(tf.hlg_a_lineal(0.38) - 0.18) < 1e-9
+    a, b = tf.hlg_a_lineal(0.5 - 1e-9), tf.hlg_a_lineal(0.5 + 1e-9)
+    assert abs(a - b) < 1e-6
+    v = np.linspace(0, 1, 50)
+    assert np.all(np.diff(tf.hlg_a_lineal(v)) > 0)

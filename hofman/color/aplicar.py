@@ -17,7 +17,7 @@ def luts_para(info: dict, entrada: str, look: Look, lut_tecnico: str | None = No
         if avisar:
             print(f"[color] {Path(info['archivo']).name}: {nota}", file=sys.stderr)
     if entrada == "hdr":
-        raise SystemExit(f"{info['archivo']}: video HDR, no soportado. Desactiva HDR en la cámara.")
+        raise SystemExit(f"{info['archivo']}: video HDR PQ, no soportado. Graba en HLG, LOG o Rec.709.")
     luts = []
     if entrada == "dlogm" or lut_tecnico:
         tecnico = Path(lut_tecnico) if lut_tecnico else next(iter(sorted(OFICIALES.glob("*[Dd]-*[Ll]og*[Mm]*.cube"))), None)

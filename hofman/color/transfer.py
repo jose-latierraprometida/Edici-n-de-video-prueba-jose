@@ -57,3 +57,19 @@ def mapeo_tonal(x, exposicion=0.6):
     x = np.clip(np.asarray(x, dtype=np.float64), 0, None) * exposicion
     y = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)
     return np.clip(y, 0, 1)
+
+
+# HLG (BT.2100), el HDR que graba la cámara normal del iPhone.
+_HLG_A, _HLG_B, _HLG_C = 0.17883277, 0.28466892, 0.55991073
+# BT.2408: el gris 18 % va al 38 % de señal HLG. Escalamos para que ese gris quede en 0.18 lineal,
+# la misma escala de escena que Apple Log, y así compartir la curva fílmica.
+HLG_ESCALA = 0.18 / (0.38 ** 2 / 3)
+HLG_EXPOSICION = 0.42
+
+
+def hlg_a_lineal(v):
+    """Señal HLG (0-1) -> luz de escena lineal (gris 18 % = 0.18)."""
+    v = np.clip(np.asarray(v, dtype=np.float64), 0, 1)
+    bajo = v ** 2 / 3
+    alto = (np.exp((v - _HLG_C) / _HLG_A) + _HLG_B) / 12
+    return np.where(v <= 0.5, bajo, alto) * HLG_ESCALA
