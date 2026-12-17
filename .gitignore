@@ -9,3 +9,6 @@ __pycache__/
 *.MOV
 *.MP4
 *.wav
+remotion/node_modules/
+remotion/public/fuentes/
+remotion/out/

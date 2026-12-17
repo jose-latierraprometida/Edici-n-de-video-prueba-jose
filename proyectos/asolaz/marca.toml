@@ -15,3 +15,18 @@ durazno = "#F4D3B4"
 rosa_palo = "#C08C7F"
 oscuro = "#1A0A0E"
 texto = "#1F1417"
+
+[subtitulos]
+# Archivo ExtraBold en blanco; la palabra que se dice, en crema sobre una caja borgoña. Sombra para leerse sobre fondos claros.
+fuente = "Archivo"
+peso = 800
+tamano = 88
+color = "#FFFFFF"
+color_activo = "#F5EBE3"
+fondo_activo = "#8A1024"
+borde = 0
+sombra = true
+posicion_y = 0.70
+mayusculas = false
+animacion = "pop"
+max_palabras = 3

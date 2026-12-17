@@ -9,7 +9,9 @@ FUNDIDO = 0.015
 
 
 def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: list[Path],
-                    borrador: bool = False, encuadres: list[dict] | None = None):
+                    borrador: bool = False, encuadres: list[dict] | None = None,
+                    capa: Path | None = None, tam_salida: tuple[int, int] | None = None):
+    """capa: video transparente (subtítulos) del mismo largo que el resultado; tam_salida: su ancho y alto."""
     requiere("ffmpeg")
     tramos = plan["tramos"]
     if not tramos:
@@ -32,13 +34,20 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
         partes.append(f"[a{i}]atrim=start={a:.3f}:end={b:.3f},asetpts=PTS-STARTPTS,"
                       f"afade=t=in:d={FUNDIDO},afade=t=out:st={max(d - FUNDIDO, 0):.3f}:d={FUNDIDO}[at{i}]")
     partes.append("".join(f"[vt{i}][at{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=1[vc][ac]")
-    partes.append("[vc]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le[vo]")
+    if capa:
+        w, h = tam_salida
+        partes.append(f"[1:v]scale={w}:{h},format=yuva444p10le[sub];[vc][sub]overlay=0:0:format=auto:shortest=0:eof_action=pass[vs]")
+        fuente = "[vs]"
+    else:
+        fuente = "[vc]"
+    partes.append(f"{fuente}scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le[vo]")
     enc = (["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p"] if borrador
            else codificador())
     if borrador:
-        partes[-1] = "[vc]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[vo]"
+        partes[-1] = f"{fuente}scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[vo]"
     salida.parent.mkdir(parents=True, exist_ok=True)
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(video),
+    entradas = ["-i", str(video)] + (["-i", str(capa)] if capa else [])
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *entradas,
            "-filter_complex", ";".join(partes), "-map", "[vo]", "-map", "[ac]", *enc,
            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
            "-c:a", "aac", "-b:a", "256k", str(salida)]

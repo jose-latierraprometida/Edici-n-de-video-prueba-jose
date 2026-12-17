@@ -1,0 +1,42 @@
+import React from "react";
+import { Composition } from "remotion";
+import { Subtitulos } from "./Subtitulos";
+import type { PropsSubtitulos } from "./tipos";
+
+const ejemplo: PropsSubtitulos = {
+  fuentes: [],
+  ancho: 1080,
+  alto: 1920,
+  fps: 30,
+  duracion_s: 3,
+  estilo: {
+    fuente: "Archivo", peso: 800, tamano: 92, color: "#FFFFFF", color_activo: "#F4D3B4", fondo_activo: "",
+    borde_color: "#1A0A0E", borde: 0, sombra: true, posicion_y: 0.68, mayusculas: false, animacion: "pop",
+  },
+  grupos: [
+    { inicio: 0, fin: 1.4, palabras: [
+      { texto: "Nadie", inicio: 0, fin: 0.4 }, { texto: "nace", inicio: 0.45, fin: 0.8 },
+      { texto: "aprendida", inicio: 0.85, fin: 1.4 } ] },
+    { inicio: 1.4, fin: 3, palabras: [
+      { texto: "y", inicio: 1.4, fin: 1.55 }, { texto: "eso", inicio: 1.6, fin: 1.95 },
+      { texto: "está", inicio: 2.0, fin: 2.3 }, { texto: "bien.", inicio: 2.35, fin: 2.9 } ] },
+  ],
+};
+
+export const Raiz: React.FC = () => (
+  <Composition
+    id="Subtitulos"
+    component={Subtitulos}
+    defaultProps={ejemplo}
+    width={1080}
+    height={1920}
+    fps={30}
+    durationInFrames={90}
+    calculateMetadata={({ props }) => ({
+      width: props.ancho,
+      height: props.alto,
+      fps: props.fps,
+      durationInFrames: Math.max(1, Math.ceil(props.duracion_s * props.fps)),
+    })}
+  />
+);

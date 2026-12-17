@@ -1,0 +1,94 @@
+import React, { useEffect, useState } from "react";
+import {
+  AbsoluteFill, continueRender, delayRender, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig,
+} from "remotion";
+import type { ArchivoFuente, PropsSubtitulos } from "./tipos";
+
+// Carga las fuentes guardadas en el equipo (public/) y espera a que estén listas antes de dibujar.
+const useFuentes = (fuentes: ArchivoFuente[]) => {
+  const [handle] = useState(() => delayRender("Cargando fuentes"));
+  useEffect(() => {
+    Promise.all(
+      fuentes.map(async (f) => {
+        const ff = new FontFace(f.familia, `url(${staticFile(f.archivo)}) format("woff2")`, {
+          weight: f.peso,
+        });
+        document.fonts.add(await ff.load());
+      }),
+    ).finally(() => continueRender(handle));
+  }, [fuentes, handle]);
+};
+
+export const Subtitulos: React.FC<PropsSubtitulos> = ({ estilo, grupos, fuentes }) => {
+  const frame = useCurrentFrame();
+  const { fps, width } = useVideoConfig();
+  useFuentes(fuentes);
+  const t = frame / fps;
+  const escala = width / 1080;
+
+  const grupo = grupos.find((g) => t >= g.inicio && t < g.fin);
+  if (!grupo) return <AbsoluteFill />;
+
+  const desde = Math.round(grupo.inicio * fps);
+  const entrada =
+    estilo.animacion === "pop"
+      ? spring({ frame: frame - desde, fps, config: { damping: 14, stiffness: 220, mass: 0.6 } })
+      : 1;
+  const escalaGrupo = interpolate(entrada, [0, 1], [0.82, 1]);
+  const opacidad = interpolate(entrada, [0, 0.4], [0, 1], { extrapolateRight: "clamp" });
+
+  const sombra = estilo.sombra
+    ? "0 2px 4px rgba(0,0,0,0.55), 0 6px 22px rgba(0,0,0,0.5)"
+    : "none";
+  return (
+    <AbsoluteFill>
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          top: `${estilo.posicion_y * 100}%`,
+          transform: `translateY(-50%) scale(${escalaGrupo})`,
+          opacity: opacidad,
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          gap: `${0.12 * estilo.tamano * escala}px ${0.24 * estilo.tamano * escala}px`,
+          padding: `0 ${70 * escala}px`,
+          fontFamily: `"${estilo.fuente}", sans-serif`,
+          fontWeight: estilo.peso,
+          fontSize: estilo.tamano * escala,
+          lineHeight: 1.05,
+          letterSpacing: "-0.01em",
+          textAlign: "center",
+        }}
+      >
+        {grupo.palabras.map((p, i) => {
+          const activa = t >= p.inicio && t < Math.max(p.fin, p.inicio + 0.12);
+          const dicha = t >= p.inicio;
+          const texto = estilo.mayusculas ? p.texto.toUpperCase() : p.texto;
+          return (
+            <span
+              key={i}
+              style={{
+                color: activa ? estilo.color_activo : estilo.color,
+                opacity: dicha ? 1 : 0.85,
+                WebkitTextStroke: estilo.borde ? `${estilo.borde * escala}px ${estilo.borde_color}` : undefined,
+                paintOrder: "stroke fill",
+                textShadow: activa && estilo.fondo_activo ? "none" : sombra,
+                boxShadow: activa && estilo.fondo_activo ? "0 6px 20px rgba(0,0,0,0.35)" : "none",
+                background: activa && estilo.fondo_activo ? estilo.fondo_activo : "transparent",
+                borderRadius: 0.18 * estilo.tamano * escala,
+                padding: activa && estilo.fondo_activo ? `0 ${0.14 * estilo.tamano * escala}px` : 0,
+                transform: activa ? "scale(1.06)" : "scale(1)",
+                display: "inline-block",
+              }}
+            >
+              {texto}
+            </span>
+          );
+        })}
+      </div>
+    </AbsoluteFill>
+  );
+};

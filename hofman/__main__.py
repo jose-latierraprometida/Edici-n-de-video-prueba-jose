@@ -202,9 +202,38 @@ def cmd_reel_render(a):
             w, h = h, w
         encuadres = planificar_encuadre(plan["tramos"], muestras, w, h, punch=a.punch)
         (d / "encuadre.json").write_text(json.dumps(encuadres, indent=1))
-    sufijo = ("_vertical" if a.vertical else "") + ("_borrador" if a.borrador else "")
+    capa = tam = None
+    if a.subtitulos:
+        capa, tam = _capa_subtitulos(video, d, plan, info, a)
+    sufijo = ("_vertical" if a.vertical else "") + ("_subs" if a.subtitulos else "") + ("_borrador" if a.borrador else "")
     salida = Path(a.o) if a.o else d / f"{video.stem}_reel{sufijo}.mov"
-    print(renderizar_plan(video, plan, salida, info, luts, borrador=a.borrador, encuadres=encuadres))
+    print(renderizar_plan(video, plan, salida, info, luts, borrador=a.borrador, encuadres=encuadres,
+                          capa=capa, tam_salida=tam))
+
+
+def _capa_subtitulos(video, d, plan, info, a):
+    """Prepara la capa de subtítulos del reel. Devuelve (ruta, (ancho, alto) del video final)."""
+    from .reels import subtitulos as st
+    trans = json.loads((d / "transcripcion.json").read_text(encoding="utf-8"))
+    estilo = st.estilo_de(proy.cargar(a.proyecto))
+    duracion = sum(t["fin"] - t["inicio"] for t in plan["tramos"])
+    palabras = st.palabras_en_salida(trans["palabras"], plan["tramos"])
+    grupos = st.agrupar(palabras, estilo["max_palabras"], estilo["max_letras"], estilo["pausa_corte"], duracion)
+    (d / "subtitulos.json").write_text(json.dumps(grupos, ensure_ascii=False, indent=1), encoding="utf-8")
+    w, h = (int(n) for n in info["video"]["resolucion"].split("x"))
+    if abs(info["video"].get("rotacion") or 0) in (90, 270):
+        w, h = h, w
+    if a.vertical:
+        w, h = (540, 960) if a.borrador else (1080, 1920)
+    elif a.borrador:
+        w, h = round(w * 720 / h / 2) * 2, 720
+    # Remotion dibuja a 1080 de ancho (vertical) o 1920 (horizontal); ffmpeg lo escala al tamaño final.
+    base = 1080 if h > w else 1920
+    lw, lh = base, round(base * h / w / 2) * 2
+    fps = round(info["video"].get("fps") or 30, 3)
+    print(f"Subtítulos: {len(grupos)} grupos, fuente {estilo['fuente']}. Dibujando con Remotion…")
+    capa = st.renderizar_capa(grupos, estilo, lw, lh, fps, duracion, d / f"subs_{lw}x{lh}.mov")
+    return capa, (w, h)
 
 
 def cmd_lut(a):
@@ -263,6 +292,7 @@ def main(argv=None):
     s = reel.add_parser("render"); comunes(s); s.add_argument("--plan"); s.add_argument("-o")
     s.add_argument("--borrador", action="store_true", help="baja resolución y rápido, para revisar")
     s.add_argument("--vertical", action="store_true", help="9:16 siguiendo la cara, con zoom entre cortes")
+    s.add_argument("--subtitulos", action="store_true", help="subtítulos con el estilo de la marca (Remotion)")
     s.add_argument("--punch", type=float, default=1.15, help="zoom de los tramos alternos (1 = sin zoom)")
     s.set_defaults(f=cmd_reel_render)
 

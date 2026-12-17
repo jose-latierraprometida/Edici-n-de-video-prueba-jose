@@ -24,6 +24,7 @@ git clone https://github.com/jose-latierraprometida/Edici-n-de-video-prueba-jose
 
 ```bash
 python3.12 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev,mac]"
+brew install node   # para los subtítulos (Remotion); la primera vez Hofman instala lo demás solo
 ```
 
 Después, abre Claude Code en esa carpeta y pídele lo que necesites, por ejemplo: «revisa el audio de este video» o «colorea este clip con el look de A solaz».
@@ -34,6 +35,7 @@ Después, abre Claude Code en esa carpeta y pídele lo que necesites, por ejempl
 hofman proyectos
 hofman --proyecto asolaz reel cortes VIDEO
 hofman --proyecto asolaz reel render VIDEO --vertical --borrador
+hofman --proyecto asolaz reel render VIDEO --vertical --subtitulos   # con subtítulos de la marca
 hofman info VIDEO
 hofman audio VIDEO
 hofman --proyecto asolaz color vista VIDEO

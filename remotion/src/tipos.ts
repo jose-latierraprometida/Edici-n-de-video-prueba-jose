@@ -1,0 +1,29 @@
+export type Palabra = { texto: string; inicio: number; fin: number };
+export type Grupo = { inicio: number; fin: number; palabras: Palabra[] };
+
+export type EstiloSubtitulos = {
+  fuente: string;          // familia de Google Fonts, ej. "Archivo"
+  peso: number;            // 400-900
+  tamano: number;          // px sobre un lienzo de 1080 de ancho
+  color: string;
+  color_activo: string;    // la palabra que se está diciendo
+  fondo_activo: string;    // "" = sin caja detrás de la palabra activa
+  borde_color: string;
+  borde: number;           // grosor del contorno en px
+  sombra: boolean;
+  posicion_y: number;      // 0 arriba, 1 abajo (centro del texto)
+  mayusculas: boolean;
+  animacion: "pop" | "ninguna";
+};
+
+export type ArchivoFuente = { familia: string; peso: string; archivo: string }; // archivo: ruta dentro de public/
+
+export type PropsSubtitulos = {
+  fuentes: ArchivoFuente[];
+  ancho: number;
+  alto: number;
+  fps: number;
+  duracion_s: number;
+  estilo: EstiloSubtitulos;
+  grupos: Grupo[];
+};
