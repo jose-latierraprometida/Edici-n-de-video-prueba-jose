@@ -215,7 +215,7 @@ def _capa_subtitulos(video, d, plan, info, a):
     """Prepara la capa de subtítulos del reel. Devuelve (ruta, (ancho, alto) del video final)."""
     from .reels import subtitulos as st
     trans = json.loads((d / "transcripcion.json").read_text(encoding="utf-8"))
-    estilo = st.estilo_de(proy.cargar(a.proyecto))
+    estilo = st.estilo_de(proy.cargar(a.proyecto), a.estilo)
     duracion = sum(t["fin"] - t["inicio"] for t in plan["tramos"])
     palabras = st.palabras_en_salida(trans["palabras"], plan["tramos"])
     acentos = st.leer_acentos(d / "acentos.txt")
@@ -300,6 +300,7 @@ def main(argv=None):
     s.add_argument("--borrador", action="store_true", help="baja resolución y rápido, para revisar")
     s.add_argument("--vertical", action="store_true", help="9:16 siguiendo la cara, con zoom entre cortes")
     s.add_argument("--subtitulos", action="store_true", help="subtítulos con el estilo de la marca (Remotion)")
+    s.add_argument("--estilo", help="estilo de subtítulos de estilos/ (p. ej. old-money); por defecto, el de la marca")
     s.add_argument("--punch", type=float, default=1.15, help="zoom de los tramos alternos (1 = sin zoom)")
     s.set_defaults(f=cmd_reel_render)
 

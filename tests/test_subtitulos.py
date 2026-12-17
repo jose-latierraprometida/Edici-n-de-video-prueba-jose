@@ -30,7 +30,7 @@ def test_grupos_no_se_pisan():
 def test_estilo_de_la_marca():
     e = estilo_de(proyecto.cargar("asolaz"))
     assert e["fuente"] == "Archivo" and e["fondo_activo"] == "#8A1024"
-    assert estilo_de(proyecto.cargar(None))["fuente"] == "Archivo"
+    assert estilo_de(proyecto.cargar(None))["fuente"] == "Inter"
 
 
 def test_frase_de_acento_va_sola():

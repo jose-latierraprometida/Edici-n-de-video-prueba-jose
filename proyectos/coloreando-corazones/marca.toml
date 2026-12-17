@@ -1,0 +1,22 @@
+# Coloreando Corazones (@coloreando_corazones). Estilo Old Money, elegido por Jose el 17-dic-2026.
+# Referencia: portadas del podcast en Canva (serif elegante en marfil y durazno). Colores por confirmar con la marca.
+nombre = "Coloreando Corazones"
+look = "old-money"
+
+[tipografia]
+titulos = "Playfair Display"
+cuerpo = "Playfair Display"
+acento = "Pinyon Script"
+
+[colores]
+marfil = "#F3EFE6"
+durazno = "#EBC9A8"
+dorado = "#C9B48A"
+camel = "#B89B72"
+verde_bosque = "#2F3E2E"
+vino = "#5C1A1B"
+negro = "#141414"
+
+[subtitulos]
+estilo = "old-money"   # estilos/old-money.toml; lo de abajo lo ajusta para la marca
+color_activo = "#EBC9A8"

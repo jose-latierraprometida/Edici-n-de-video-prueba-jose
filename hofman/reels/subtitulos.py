@@ -15,8 +15,10 @@ from ..proyecto import RAIZ, Proyecto
 
 REMOTION = RAIZ / "remotion"
 
+ESTILOS = RAIZ / "estilos"
+
 ESTILO_BASE = {
-    "fuente": "Archivo", "peso": 800, "tamano": 88, "color": "#FFFFFF", "color_activo": "#FFD54A",
+    "fuente": "Inter", "peso": 800, "tamano": 88, "color": "#FFFFFF", "color_activo": "#FFD54A",
     "fondo_activo": "", "borde_color": "#000000", "borde": 0, "sombra": True, "posicion_y": 0.70,
     "mayusculas": False, "animacion": "pop",
     # agrupación
@@ -31,14 +33,37 @@ ESTILO_BASE = {
 EXT_FUENTES = (".otf", ".ttf", ".woff2", ".woff")
 
 
-def estilo_de(proyecto: Proyecto) -> dict:
+def estilos_disponibles() -> list[str]:
+    return sorted(p.stem for p in ESTILOS.glob("*.toml"))
+
+
+def cargar_estilo(nombre: str) -> dict:
+    import tomllib
+    ruta = ESTILOS / f"{nombre}.toml"
+    if not ruta.exists():
+        raise SystemExit(f"No existe el estilo «{nombre}». Disponibles: {', '.join(estilos_disponibles())}")
+    datos = tomllib.loads(ruta.read_text(encoding="utf-8"))
+    datos.pop("paleta", None)
+    return datos
+
+
+def estilo_de(proyecto: Proyecto, estilo: str | None = None) -> dict:
+    """Base neutra → estilo general (estilos/<nombre>.toml) → tipografía y [subtitulos] de la marca.
+    Con `estilo` explícito (p. ej. --estilo old-money) se usa ese estilo encima de la base, sin la marca."""
     e = dict(ESTILO_BASE)
+    sub = dict(proyecto.marca.get("subtitulos", {}))
+    nombre = estilo or sub.pop("estilo", None)
+    if nombre:
+        e.update(cargar_estilo(nombre))
+    if estilo:
+        e["_carpeta_fuentes"] = str(proyecto.carpeta / "fuentes") if proyecto.carpeta else ""
+        return e
     tipo = proyecto.marca.get("tipografia", {})
     if tipo.get("titulos"):
         e["fuente"] = tipo["titulos"]
     if tipo.get("acento"):
         e["acento_fuente"] = tipo["acento"]
-    e.update(proyecto.marca.get("subtitulos", {}))
+    e.update(sub)
     e["_carpeta_fuentes"] = str(proyecto.carpeta / "fuentes") if proyecto.carpeta else ""
     return e
 

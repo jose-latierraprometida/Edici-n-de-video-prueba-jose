@@ -1,0 +1,10 @@
+# Old Money: cálido y apagado, poca saturación, negros suaves con un toque verde, altas luces crema.
+temperatura = 0.15
+contraste = 0.12
+saturacion = 0.78
+negros = 0.04
+blancos = 0.97
+sombras_color = "#2F3E2E"
+sombras_fuerza = 0.10
+altas_color = "#EADBC0"
+altas_fuerza = 0.12

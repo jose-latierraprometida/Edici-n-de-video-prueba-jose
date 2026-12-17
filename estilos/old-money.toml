@@ -1,0 +1,29 @@
+# Estilo «Old Money»: elegante, sobrio, editorial. Serif clásica para los subtítulos y
+# caligrafía para los acentos. Tipografías gratuitas de Google Fonts (uso comercial libre).
+fuente = "Playfair Display"
+peso = 600
+tamano = 80
+color = "#F3EFE6"          # marfil
+color_activo = "#C9B48A"   # dorado suave
+fondo_activo = ""
+sombra = true
+posicion_y = 0.72
+mayusculas = false
+animacion = "pop"
+max_palabras = 3
+
+acento_origen = "fuente"
+acento_fuente = "Pinyon Script"
+acento_peso = 400
+acento_color = "#F3EFE6"
+acento_escala = 1.7
+acento_mayusculas = false
+
+[paleta]  # referencia para gráficos y fondos
+marfil = "#F3EFE6"
+negro = "#141414"
+azul_marino = "#1F2A44"
+verde_bosque = "#2F3E2E"
+borgona = "#5C1A1B"
+camel = "#B89B72"
+dorado = "#C9B48A"

@@ -70,3 +70,9 @@ Para un proyecto nuevo, copia `proyectos/_plantilla` con otro nombre. Los looks 
 ```bash
 pytest -q
 ```
+
+## Estilos de subtítulos
+
+`estilos/` guarda estilos generales reutilizables (`old-money`, `basico`). Cada marca elige uno en su
+`marca.toml` (`[subtitulos] estilo = "old-money"`) y ajusta colores o tamaños encima. Cada estilo tiene una
+tipografía normal y otra de acento para las frases de énfasis (`acentos.txt` en la carpeta del reel).

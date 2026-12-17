@@ -1,0 +1,7 @@
+# Estilo neutro por defecto: sans legible, palabra activa en amarillo.
+fuente = "Inter"
+peso = 800
+tamano = 84
+color = "#FFFFFF"
+color_activo = "#FFD54A"
+sombra = true
