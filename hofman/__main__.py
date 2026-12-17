@@ -145,8 +145,24 @@ def cmd_reel_render(a):
     plan = json.loads(ruta_plan.read_text(encoding="utf-8"))
     look = cargar_look(a.look, a)
     info, luts = preparar(video, a, look)
-    salida = Path(a.o) if a.o else d / f"{video.stem}_reel{'_borrador' if a.borrador else ''}.mov"
-    print(renderizar_plan(video, plan, salida, info, luts, borrador=a.borrador))
+    encuadres = None
+    if a.vertical:
+        from .reels.caras import detectar
+        from .reels.encuadre import planificar_encuadre
+        ruta_caras = d / "caras.json"
+        if ruta_caras.exists():
+            muestras = json.loads(ruta_caras.read_text())
+        else:
+            muestras = detectar(video, info)
+            ruta_caras.write_text(json.dumps(muestras))
+        w, h = (int(n) for n in info["video"]["resolucion"].split("x"))
+        if abs(info["video"].get("rotacion") or 0) in (90, 270):
+            w, h = h, w
+        encuadres = planificar_encuadre(plan["tramos"], muestras, w, h, punch=a.punch)
+        (d / "encuadre.json").write_text(json.dumps(encuadres, indent=1))
+    sufijo = ("_vertical" if a.vertical else "") + ("_borrador" if a.borrador else "")
+    salida = Path(a.o) if a.o else d / f"{video.stem}_reel{sufijo}.mov"
+    print(renderizar_plan(video, plan, salida, info, luts, borrador=a.borrador, encuadres=encuadres))
 
 
 def cmd_lut(a):
@@ -194,7 +210,9 @@ def main(argv=None):
     s.add_argument("--conservar-repetidas", action="store_true")
     s.set_defaults(f=cmd_reel_cortes)
     s = reel.add_parser("render"); comunes(s); s.add_argument("--plan"); s.add_argument("-o")
-    s.add_argument("--borrador", action="store_true", help="720p rápido, para revisar")
+    s.add_argument("--borrador", action="store_true", help="baja resolución y rápido, para revisar")
+    s.add_argument("--vertical", action="store_true", help="9:16 siguiendo la cara, con zoom entre cortes")
+    s.add_argument("--punch", type=float, default=1.15, help="zoom de los tramos alternos (1 = sin zoom)")
     s.set_defaults(f=cmd_reel_render)
 
     a = p.parse_args(argv)

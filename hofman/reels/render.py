@@ -9,7 +9,7 @@ FUNDIDO = 0.015
 
 
 def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: list[Path],
-                    borrador: bool = False):
+                    borrador: bool = False, encuadres: list[dict] | None = None):
     requiere("ffmpeg")
     tramos = plan["tramos"]
     if not tramos:
@@ -17,12 +17,18 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
     v = info.get("video", {})
     n = len(tramos)
     partes = [f"[0:v]{cadena_color(luts, v.get('matriz'), v.get('rango'))}"
-              + (",scale=-2:720" if borrador else "") + f",split={n}" + "".join(f"[v{i}]" for i in range(n)),
+              + (",scale=-2:720" if borrador and not encuadres else "") + f",split={n}" + "".join(f"[v{i}]" for i in range(n)),
               f"[0:a]asplit={n}" + "".join(f"[a{i}]" for i in range(n))]
     for i, t in enumerate(tramos):
         a, b = t["inicio"], t["fin"]
         d = b - a
-        partes.append(f"[v{i}]trim=start={a:.3f}:end={b:.3f},setpts=PTS-STARTPTS[vt{i}]")
+        extra = ""
+        if encuadres:
+            from .encuadre import filtro_encuadre
+            extra = "," + filtro_encuadre(encuadres[i])
+            if borrador:
+                extra += ",scale=540:960"
+        partes.append(f"[v{i}]trim=start={a:.3f}:end={b:.3f},setpts=PTS-STARTPTS{extra}[vt{i}]")
         partes.append(f"[a{i}]atrim=start={a:.3f}:end={b:.3f},asetpts=PTS-STARTPTS,"
                       f"afade=t=in:d={FUNDIDO},afade=t=out:st={max(d - FUNDIDO, 0):.3f}:d={FUNDIDO}[at{i}]")
     partes.append("".join(f"[vt{i}][at{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=1[vc][ac]")

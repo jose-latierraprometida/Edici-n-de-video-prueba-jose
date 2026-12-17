@@ -8,6 +8,7 @@ Editor de video personal que se maneja hablando con **Claude Code** en tu Mac. P
 - **Vista previa:** fotogramas antes/después para revisar el color antes de exportar.
 - **Exportar LUT `.cube`:** para usar el mismo look en DaVinci, Premiere o Final Cut.
 - **Reels (cortes automáticos):** transcribe palabra por palabra y quita silencios, muletillas, tartamudeos, tomas repetidas y frases al camarógrafo. Cada corte cae en el silencio exacto entre palabras gracias al mapa de energía. Di «corte» al grabar para descartar un intento fallido.
+- **Vertical 9:16:** sigue la cara (detector YuNet de OpenCV) y alterna zooms entre cortes para que los saltos no se noten.
 - **Revisión de audio:** dice si cada micrófono quedó en su pista, si satura, el nivel y el ruido de fondo.
 
 ## Instalación en Mac
@@ -31,7 +32,7 @@ Después, abre Claude Code en esa carpeta y pídele lo que necesites, por ejempl
 ```bash
 hofman proyectos
 hofman --proyecto asolaz reel cortes VIDEO
-hofman --proyecto asolaz reel render VIDEO --borrador
+hofman --proyecto asolaz reel render VIDEO --vertical --borrador
 hofman info VIDEO
 hofman audio VIDEO
 hofman --proyecto asolaz color vista VIDEO
