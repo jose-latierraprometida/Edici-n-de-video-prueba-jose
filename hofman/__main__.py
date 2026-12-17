@@ -206,7 +206,8 @@ def cmd_reel_render(a):
         w, h = (int(n) for n in info["video"]["resolucion"].split("x"))
         if abs(info["video"].get("rotacion") or 0) in (90, 270):
             w, h = h, w
-        encuadres = planificar_encuadre(plan["tramos"], muestras, w, h, punch=a.punch)
+        encuadres = planificar_encuadre(plan["tramos"], muestras, w, h, punch=a.punch,
+                                        fps=round(info["video"].get("fps") or 30, 3))
         (d / "encuadre.json").write_text(json.dumps(encuadres, indent=1))
     capa = tam = None
     if a.subtitulos:
@@ -215,28 +216,25 @@ def cmd_reel_render(a):
     salida = Path(a.o) if a.o else d / f"{video.stem}_reel{sufijo}.mov"
     hecho = renderizar_plan(video, plan, salida, info, luts, borrador=a.borrador, encuadres=encuadres,
                             capa=capa, tam_salida=tam, acabado=look.acabado, cine=look.cine,
-                            mascara=_mascara(video, d, info, look))
+                            mascara=_mascara(video, d, info, look, plan["tramos"]))
     if a.cierre:
         hecho = _cierre(Path(hecho), d, a)
     if a.musica:
         from .sonido.sonorizar import sonorizar
         final = Path(hecho).with_name(Path(hecho).stem + f"_{a.musica}.mp4")
         hecho = sonorizar(Path(hecho), d, plan, a.musica, final, pista=a.pista, pista_desde=a.pista_desde,
-                          estilo_musica=a.tono, efectos=not a.sin_efectos)
+                          estilo_musica=a.tono, efectos=not a.sin_efectos, nivel_musica=a.nivel_musica)
     print(hecho)
 
 
-def _mascara(video: Path, d: Path, info: dict, look):
-    """Máscara de persona para desenfocar el fondo (se calcula una vez por video)."""
+def _mascara(video: Path, d: Path, info: dict, look, tramos: list[dict]):
+    """Máscara de persona para desenfocar el fondo. Se calcula solo en los tramos del plan
+    (y se completa si un render posterior usa tramos nuevos)."""
     from .color.cine import usa_mascara
     if not usa_mascara(look.cine):
         return None
-    ruta = d / "foco.mkv"
-    if not ruta.exists():
-        from .color.mascara import generar
-        print("Calculando persona y profundidad para el desenfoque (MediaPipe + Depth Anything)…")
-        generar(video, info, ruta)
-    return ruta
+    from .color.mascara import generar
+    return generar(video, info, d / "foco.mkv", tramos=tramos)
 
 
 def _cierre(video: Path, d: Path, a) -> Path:
@@ -358,6 +356,8 @@ def main(argv=None):
     s.add_argument("--pista-desde", type=float, default=0.0, help="segundo de la canción donde empezar")
     s.add_argument("--tono", default="emotiva", help="carácter de la música de Hofman: emotiva, esperanza, intima")
     s.add_argument("--sin-efectos", action="store_true", help="no agregar efectos de sonido")
+    s.add_argument("--nivel-musica", type=float, default=-20,
+                   help="nivel de la música de Hofman en dBFS antes de mezclar (más alto = se oye más; antes -27)")
     s.add_argument("--cierre", type=float, nargs="?", const=4.5, help="tarjeta final de N segundos (cierre.txt)")
     s.add_argument("--estilo", help="estilo de subtítulos de estilos/ (p. ej. old-money); por defecto, el de la marca")
     s.add_argument("--punch", type=float, default=1.15, help="zoom de los tramos alternos (1 = sin zoom)")
