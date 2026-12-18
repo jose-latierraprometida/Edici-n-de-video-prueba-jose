@@ -21,11 +21,10 @@ Reglas de edición de Jose: ver `CLAUDE.md` (ORGÁNICO y CINEMATOGRÁFICO).
    - Coverr (API, videos de stock gratis): buscar por frase del guion, descargar y montar.
      Necesita la clave de Jose en `~/.config/hofman/claves.toml` (nunca en el repo).
    - Wan 2.2 TI2V-5B local (texto/imagen → video). Si no cabe en 18 GB: GGUF o Wan 2.1 1.3B.
-   - **Siguiente intento (aprobado por Jose):** Wan 2.2 en versión comprimida GGUF con ComfyUI.
-     La versión completa se quedó sin RAM (18 GB) en el revelado, a los 49 min; Wan 2.1 1.3B sí
-     termina pero sale con verdes quemados y manchas. Probar GGUF Q4/Q5 del generador + revelado
-     por partes (tiles) o en CPU, a 480x832 y 25-30 pasos. Medir tiempo, memoria y calidad; mandar
-     el clip a Jose en el chat. Si tampoco sirve, quedarse con Coverr.
+   - **Wan 2.2 GGUF con ComfyUI: FUNCIONA (18 dic 2026).** `python -m hofman.broll.comfy "texto" salida.mp4`.
+     ComfyUI en `~/.cache/hofman/comfyui`; generador Q8_0 (5,4 GB), lector umt5 Q5_K_M, revelado por pedazos.
+     Clip de 2 s a 480x832 con 20 pasos: 13 min 25 s (~32 s por paso). Calidad buena, sin manchas.
+     Falta: que Jose apruebe la calidad, probar más largo/más resolución, imagen → video y meterlo al render.
 5. **Aprendizaje de estilos de referentes:** analizar un video de referencia (ritmo de cortes,
    movimiento de cámara, color, textos y sonido) y guardarlo como perfil en `estilos/`.
 6. **Biblioteca profesional de motion graphics en Remotion**, que se amplía recreando animaciones
