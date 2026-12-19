@@ -24,6 +24,7 @@ URL = f"http://127.0.0.1:{PUERTO}"
 GENERADOR = "Wan2.2-TI2V-5B-Q8_0.gguf"
 LECTOR = "umt5-xxl-encoder-Q5_K_M.gguf"
 REVELADOR = "wan2.2_vae.safetensors"
+TURBO = "Wan22_TI2V_5B_Turbo_lora_rank_64_fp16.safetensors"  # 4 pasos, sin CFG
 
 # Negativo estándar de Wan (en chino en el original; esta es la versión en inglés).
 NEGATIVO = (
@@ -35,10 +36,10 @@ NEGATIVO = (
 
 
 def receta(texto: str, ancho: int, alto: int, cuadros: int, pasos: int, semilla: int,
-           prefijo: str, cfg: float = 5.0) -> dict:
-    return {
+           prefijo: str, cfg: float = 5.0, turbo: bool = False) -> dict:
+    flujo = {
         "1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": GENERADOR}},
-        "2": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": 8.0}},
+        "2": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["11", 0] if turbo else ["1", 0], "shift": 8.0}},
         "3": {"class_type": "CLIPLoaderGGUF", "inputs": {"clip_name": LECTOR, "type": "wan"}},
         "4": {"class_type": "VAELoader", "inputs": {"vae_name": REVELADOR}},
         "5": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": texto}},
@@ -49,13 +50,17 @@ def receta(texto: str, ancho: int, alto: int, cuadros: int, pasos: int, semilla:
         "8": {"class_type": "KSampler",
               "inputs": {"model": ["2", 0], "positive": ["5", 0], "negative": ["6", 0],
                          "latent_image": ["7", 0], "seed": semilla, "steps": pasos, "cfg": cfg,
-                         "sampler_name": "uni_pc", "scheduler": "simple", "denoise": 1.0}},
+                         "sampler_name": "euler" if turbo else "uni_pc", "scheduler": "simple", "denoise": 1.0}},
         # Revelado por pedazos para no pedir toda la memoria de golpe.
         "9": {"class_type": "VAEDecodeTiled",
               "inputs": {"samples": ["8", 0], "vae": ["4", 0], "tile_size": 256,
                          "overlap": 64, "temporal_size": 32, "temporal_overlap": 8}},
         "10": {"class_type": "SaveImage", "inputs": {"images": ["9", 0], "filename_prefix": prefijo}},
     }
+    if turbo:
+        flujo["11"] = {"class_type": "LoraLoaderModelOnly",
+                       "inputs": {"model": ["1", 0], "lora_name": TURBO, "strength_model": 1.0}}
+    return flujo
 
 
 def _vivo() -> bool:
@@ -106,13 +111,14 @@ def esperar(pid: str) -> dict:
 
 
 def generar(texto: str, salida: Path, ancho=480, alto=832, cuadros=49, pasos=20,
-            semilla=42, fps=24) -> Path:
+            semilla=42, fps=24, turbo=False) -> Path:
     salida = Path(salida).resolve()
     prefijo = f"hofman/{salida.stem}"
     proc = arrancar(salida.with_suffix(".comfy.log"))
     try:
         t0 = time.time()
-        h = esperar(pedir(receta(texto, ancho, alto, cuadros, pasos, semilla, prefijo)))
+        cfg = 1.0 if turbo else 5.0
+        h = esperar(pedir(receta(texto, ancho, alto, cuadros, pasos, semilla, prefijo, cfg, turbo)))
         imgs = h["outputs"]["10"]["images"]
         carpeta = COMFY / "output" / imgs[0]["subfolder"]
         base = imgs[0]["filename"].rsplit("_", 2)[0]
@@ -137,8 +143,10 @@ def main():
     ap.add_argument("--cuadros", type=int, default=49)
     ap.add_argument("--pasos", type=int, default=20)
     ap.add_argument("--semilla", type=int, default=42)
+    ap.add_argument("--turbo", action="store_true", help="versión acelerada: 4 pasos, sin CFG")
     a = ap.parse_args()
-    generar(a.texto, Path(a.salida), a.ancho, a.alto, a.cuadros, a.pasos, a.semilla)
+    pasos = 4 if a.turbo and a.pasos == 20 else a.pasos
+    generar(a.texto, Path(a.salida), a.ancho, a.alto, a.cuadros, pasos, a.semilla, turbo=a.turbo)
 
 
 if __name__ == "__main__":

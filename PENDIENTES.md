@@ -25,8 +25,8 @@ Reglas de edición de Jose: ver `CLAUDE.md` (ORGÁNICO y CINEMATOGRÁFICO).
      ComfyUI en `~/.cache/hofman/comfyui`; generador Q8_0 (5,4 GB), lector umt5 Q5_K_M, revelado por pedazos.
      Clip de 2 s a 480x832 con 20 pasos: 13 min 25 s (~32 s por paso). Calidad buena, sin manchas.
      **Jose lo descartó por lento** (5 s ≈ media hora no sirve para Hofman). B-roll principal = Coverr.
-     Única prueba pendiente posible: versión acelerada de 4 pasos (Wan2.2-TI2V-5B-Turbo GGUF o FastWan2.2);
-     si un clip de 5 s no baja a unos pocos minutos, se abandona lo local.
+     Prueba acelerada (19 dic, `--turbo`, LoRA Turbo de 4 pasos sin CFG): clip de 5 s en 10 min 38 s
+     (4 pasos = 4,3 min; cargar y revelar = ~6 min) y no siguió el texto. **Generación local ABANDONADA.**
 5. **Aprendizaje de estilos de referentes:** analizar un video de referencia (ritmo de cortes,
    movimiento de cámara, color, textos y sonido) y guardarlo como perfil en `estilos/`.
 6. **Biblioteca profesional de motion graphics en Remotion**, que se amplía recreando animaciones
