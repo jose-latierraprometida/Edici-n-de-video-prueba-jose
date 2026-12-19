@@ -448,6 +448,40 @@ def cmd_estilo_analizar(a):
     print(guardar(perfil, Path(a.carpeta)))
 
 
+def cmd_podcast(a):
+    """Podcast multicámara: sincroniza, detecta quién habla, mapa de calor y edición."""
+    import numpy as np
+    from .podcast import calor, multicam
+    from .reels.transcribir import cargar_o_transcribir
+    camaras = [Path(c) for c in a.camaras]
+    carpeta = Path(a.salida or f"salidas/podcast/{camaras[0].stem}")
+    audio = Path(a.audio) if a.audio else camaras[0]
+    pasos = _Pasos()
+    with pasos("sincronía y quién habla"):
+        d = multicam.analizar(camaras, carpeta, audio)
+    for c in d["camaras"][1:]:
+        aviso = f"  ⚠ {c['aviso']}" if c.get("aviso") else ""
+        print(f"{Path(c['archivo']).name}: desfase {c['desfase_s']:+.2f} s, confianza {c['confianza']}{aviso}")
+    pl = multicam.planos(np.array(d["quien"]), reacciones=a.reacciones)
+    (carpeta / "planos.json").write_text(json.dumps(pl))
+    print(f"{len(pl)} planos")
+    with pasos("transcripción"):
+        cargar_o_transcribir(audio, carpeta, contexto=a.contexto)
+    nombres = a.nombres.split(",") if a.nombres else [c.stem for c in camaras]
+    with pasos("mapa de calor"):
+        r = calor.mapa(audio, carpeta, a.momentos, nombres, a.titulo or f"Podcast — {camaras[0].stem}")
+    print("Mejores momentos para reels:")
+    for i, m in enumerate(r["momentos"], 1):
+        print(f" {i}. {calor._hms(m['inicio'])}–{calor._hms(m['fin'])} ({m['duracion']} s)  {m['texto'][:90]}…")
+    print(carpeta / "mapa_calor.png")
+    if a.render:
+        sal = carpeta / f"{camaras[0].stem}_podcast.mp4"
+        with pasos("render"):
+            multicam.renderizar(d, pl, sal, desde=a.desde or 0.0, hasta=a.hasta, alto=a.alto)
+        print(sal)
+    pasos.informe()
+
+
 def cmd_lut(a):
     look = cargar_look(a.look, a)
     salida = Path(a.o or f"salidas/luts/{a.entrada}_a_{look.nombre}.cube")
@@ -488,6 +522,17 @@ def main(argv=None):
     s.set_defaults(f=cmd_broll_buscar)
     s = br.add_parser("bajar"); s.add_argument("id"); s.add_argument("-o", required=True)
     s.set_defaults(f=cmd_broll_bajar)
+    s = sub.add_parser("podcast", help="podcast multicámara: quién habla, mapa de calor y edición")
+    s.add_argument("camaras", nargs="+", help="un video por persona; el primero es la referencia de tiempo")
+    s.add_argument("--audio", help="audio principal (por defecto, el de la primera cámara)")
+    s.add_argument("--nombres", help="nombres en el orden de las cámaras, separados por coma")
+    s.add_argument("--salida"); s.add_argument("--titulo"); s.add_argument("--contexto")
+    s.add_argument("--momentos", type=int, default=8)
+    s.add_argument("--reacciones", action="store_true", help="planos cortos de quien escucha en monólogos largos")
+    s.add_argument("--render", action="store_true", help="armar el video editado")
+    s.add_argument("--desde", type=float); s.add_argument("--hasta", type=float)
+    s.add_argument("--alto", type=int, default=1080)
+    s.set_defaults(f=cmd_podcast)
     es = sub.add_parser("estilo", help="aprender el estilo de un video de referencia").add_subparsers(dest="sub", required=True)
     s = es.add_parser("analizar"); s.add_argument("video"); s.add_argument("--nombre")
     s.add_argument("--carpeta", default="estilos/referentes", help="dónde guardar el perfil")
