@@ -33,6 +33,12 @@ Reglas de edición de Jose: ver `CLAUDE.md` (ORGÁNICO y CINEMATOGRÁFICO).
    de referentes; cada componente con su vista previa.
 7. **Módulo de podcast** (sincronizar cámaras, hablantes) y **mapa de calor de momentos**
    (dónde están los mejores momentos para reels).
+   **HECHO v1 (19 dic 2026):** `python -m hofman podcast cam1 cam2 --nombres A,B [--render]`.
+   Sincroniza por audio, sabe quién habla mirando la boca de cada persona en su cámara, arma
+   planos sin cortes nerviosos (cambio ≥ 1,2 s de habla, plano ≥ 2,5 s) y dibuja el mapa de calor
+   con 8 candidatos de reel en frases completas. Probado con el bloque IMG_1529 + IMG_6505 (14 min).
+   Falta: color/look del podcast, plano general (Osmo) si existe, sacar el reel vertical de un
+   momento elegido, y afinar el puntaje (todavía sube algo de charla de producción).
 
 ## Hecho el 17 dic 2026
 - Google Sans en Coloreando Corazones; música a -20 dBFS con entrada suave y compresión suave.
