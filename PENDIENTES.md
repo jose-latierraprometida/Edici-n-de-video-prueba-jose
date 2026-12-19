@@ -24,7 +24,9 @@ Reglas de edición de Jose: ver `CLAUDE.md` (ORGÁNICO y CINEMATOGRÁFICO).
    - **Wan 2.2 GGUF con ComfyUI: FUNCIONA (18 dic 2026).** `python -m hofman.broll.comfy "texto" salida.mp4`.
      ComfyUI en `~/.cache/hofman/comfyui`; generador Q8_0 (5,4 GB), lector umt5 Q5_K_M, revelado por pedazos.
      Clip de 2 s a 480x832 con 20 pasos: 13 min 25 s (~32 s por paso). Calidad buena, sin manchas.
-     Falta: que Jose apruebe la calidad, probar más largo/más resolución, imagen → video y meterlo al render.
+     **Jose lo descartó por lento** (5 s ≈ media hora no sirve para Hofman). B-roll principal = Coverr.
+     Única prueba pendiente posible: versión acelerada de 4 pasos (Wan2.2-TI2V-5B-Turbo GGUF o FastWan2.2);
+     si un clip de 5 s no baja a unos pocos minutos, se abandona lo local.
 5. **Aprendizaje de estilos de referentes:** analizar un video de referencia (ritmo de cortes,
    movimiento de cámara, color, textos y sonido) y guardarlo como perfil en `estilos/`.
 6. **Biblioteca profesional de motion graphics en Remotion**, que se amplía recreando animaciones
