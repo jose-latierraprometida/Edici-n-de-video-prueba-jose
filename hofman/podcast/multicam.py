@@ -238,8 +238,8 @@ def renderizar(datos: dict, pl: list[dict], salida: Path, desde: float = 0.0, ha
         subprocess.run(
             ["ffmpeg", "-v", "error", "-y", "-ss", f"{t_cam:.3f}", "-i", c["archivo"],
              "-frames:v", str(cuadros),
-             "-an", "-vf", filtros[cam],
-             "-c:v", "hevc_videotoolbox", "-q:v", "62", *perfil, "-tag:v", "hvc1",
+             "-an", "-vf", filtros[cam] + ",setpts=N/(30000/1001)/TB",
+             "-c:v", "hevc_videotoolbox", "-bf", "0", "-q:v", "62", *perfil, "-tag:v", "hvc1",
              "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", str(out)],
             check=True)
         return out

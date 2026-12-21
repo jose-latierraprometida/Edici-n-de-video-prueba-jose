@@ -9,13 +9,16 @@ export const TercioInferior: React.FC<PropsMG> = (p) => {
   useFuentes(q.fuentes);
   const f = useCurrentFrame();
   const { fps, width, height, durationInFrames } = useVideoConfig();
-  const u = width / 1080;
+  const u = Math.min(width, height) / 1080;
   const fin = durationInFrames - 0.6 * fps;
   const barra = interpolate(f, [0, 0.5 * fps, fin, fin + 0.5 * fps], [0, 1, 1, 0], { easing: SALIDA, extrapolateRight: "clamp" });
   const texto = interpolate(f, [0.25 * fps, 0.9 * fps, fin - 0.1 * fps, fin + 0.3 * fps], [-1, 0, 0, -1], { easing: SALIDA, extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const sub = interpolate(f, [0.45 * fps, 1.1 * fps], [0, 1], { easing: SALIDA, extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
     <AbsoluteFill style={{ background: q.fondo || undefined }}>
+      {/* sombra suave en la esquina: el nombre se lee también sobre fondos claros */}
+      {!q.fondo && <AbsoluteFill style={{ opacity: barra,
+        background: "radial-gradient(ellipse 62% 48% at 8% 84%, rgba(0,0,0,0.62), rgba(0,0,0,0.30) 48%, transparent 100%)" }} />}
       <div style={{ position: "absolute", left: 80 * u, top: height * 0.72, display: "flex", gap: 22 * u }}>
         <div style={{ width: 8 * u, background: q.acento, transformOrigin: "top", transform: `scaleY(${barra})` }} />
         <div style={{ overflow: "hidden" }}>

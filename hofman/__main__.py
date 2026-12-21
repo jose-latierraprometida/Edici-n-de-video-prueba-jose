@@ -493,6 +493,38 @@ def cmd_podcast(a):
     pasos.informe()
 
 
+def cmd_episodio(a):
+    """Podcast completo desde una carpeta. Ver hofman/podcast/episodio.py"""
+    from .podcast import calor, carpeta, episodio, repaso
+    T = Path(a.trabajo)
+    pr = proy.cargar(a.proyecto)
+    if a.paso == "leer":
+        print(carpeta.resumen_texto(carpeta.leer(Path(a.carpeta), T)))
+    elif a.paso == "preparar":
+        nombres = dict(x.split("=", 1) for x in a.nombres.split(",")) if a.nombres else None
+        for i in episodio.preparar(Path(a.carpeta) if a.carpeta else None, T, a.bloques, nombres, a.contexto):
+            print(f"Leer completo: {T}/bloque_{i}/lectura.txt  →  decidir en {T}/decisiones.json")
+    elif a.paso == "armar":
+        sal = Path(a.o or T / "episodio.mp4")
+        nombre = a.look or (pr.look_por_defecto if a.proyecto else "podcast")
+        r = episodio.armar(T, sal, cargar_look(nombre, a), a.bloques, a.alto, a.desde, a.hasta, not a.sin_escuchar,
+                           pr.marca, str(pr.carpeta / "fuentes") if pr.carpeta else "")
+        print(episodio.informe(r))
+        mm = calor.mapa(sal, T, 8, None, a.titulo or "Episodio")
+        for i, m in enumerate(mm["momentos"], 1):
+            print(f"  reel {i}. {calor._hms(m['inicio'])}–{calor._hms(m['fin'])}  {m['texto'][:80]}…")
+        v = repaso.video(T, sal.with_name(sal.stem + "_repaso.mp4"))
+        print(sal, v or "(sin puntos para revisar)")
+        if r["errores"]:
+            raise SystemExit("NO ENTREGAR: el control encontró errores.")
+    elif a.paso == "responder":
+        resp = {int(k): v.lower().startswith("s") for k, v in (x.split("=") for x in a.respuestas)}
+        print(repaso.responder(T, resp), "respuestas aplicadas; volver a armar")
+    elif a.paso == "reel":
+        print(episodio.reel(T, a.desde, a.hasta, Path(a.o or T / f"reel_{int(a.desde)}.mp4"),
+                            cargar_look(a.look or "podcast", a)))
+
+
 def cmd_lut(a):
     look = cargar_look(a.look, a)
     salida = Path(a.o or f"salidas/luts/{a.entrada}_a_{look.nombre}.cube")
@@ -545,6 +577,15 @@ def main(argv=None):
     s.add_argument("--desde", type=float); s.add_argument("--hasta", type=float)
     s.add_argument("--alto", type=int, default=1080)
     s.set_defaults(f=cmd_podcast, exposicion=None, temperatura=None, tinte=None)
+    s = sub.add_parser("episodio", help="podcast completo desde una carpeta con varias cámaras")
+    s.add_argument("paso", choices=["leer", "preparar", "armar", "responder", "reel"])
+    s.add_argument("respuestas", nargs="*", help="responder: 1=si 2=no")
+    s.add_argument("--carpeta", help="carpeta con todos los videos"); s.add_argument("--trabajo", required=True)
+    s.add_argument("--bloques", type=int, nargs="+"); s.add_argument("--nombres", help="1=Susi,2=Nati (número de cámara)")
+    s.add_argument("--contexto"); s.add_argument("--look"); s.add_argument("--titulo"); s.add_argument("-o")
+    s.add_argument("--alto", type=int, default=1080); s.add_argument("--desde", type=float); s.add_argument("--hasta", type=float)
+    s.add_argument("--sin-escuchar", action="store_true", help="no volver a transcribir el resultado (solo ensayos)")
+    s.set_defaults(f=cmd_episodio, exposicion=None, temperatura=None, tinte=None)
     es = sub.add_parser("estilo", help="aprender el estilo de un video de referencia").add_subparsers(dest="sub", required=True)
     s = es.add_parser("analizar"); s.add_argument("video"); s.add_argument("--nombre")
     s.add_argument("--carpeta", default="estilos/referentes", help="dónde guardar el perfil")

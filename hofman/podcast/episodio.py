@@ -1,0 +1,489 @@
+"""De una carpeta a un episodio terminado.
+
+  leer      ordena la carpeta en una línea de tiempo (carpeta.py)
+  preparar  voz limpia, quién habla, transcripción y propuesta de cortes; escribe lectura.txt
+  armar     aplica las decisiones, monta, revisa y deja UNA lista corta de puntos para Jose
+
+Entre preparar y armar, Claude lee lectura.txt completa y escribe decisiones.json: es lo que
+convierte decenas de dudas en unos pocos puntos marcados.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+from ..reels.energia import MapaEnergia
+from . import boca, control, limpieza, montaje, vista, voz as sonido
+from .carpeta import leer, t_video
+from .multicam import PASO, hablantes, voz_por_paso
+
+FPS = 30000 / 1001
+PUNTOS_MAX = 8
+
+
+def _guardar(p: Path, x):
+    p.write_text(json.dumps(x, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def _leer(p: Path, x=None):
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else x
+
+
+def _lim(xs, dec=4):
+    return [None if np.isnan(x) else round(float(x), dec) for x in xs]
+
+
+# ---------------------------------------------------------------- preparar
+
+def preparar_bloque(b: dict, d: Path, nombres: dict, contexto: str | None, avisar=print) -> dict:
+    d.mkdir(parents=True, exist_ok=True)
+    dur = b["fin"] - b["inicio"]
+    clips = [{**f, "pos": f["pos"] - b["inicio"]} for f in b["clips"]]
+    # lo ubicado solo por reloj puede estar corrido hasta 1 s: no entra si hay otra cámara
+    seguros = [f for f in clips if f["sincronia"] == "audio"]
+    aparte = [f["nombre"] for f in clips if f["sincronia"] != "audio"] if seguros else []
+    clips = seguros or clips
+    n = int(dur / PASO)
+
+    # 1) sonido
+    cruda, final = d / "voz_cruda.wav", d / "voz.wav"
+    inf = _leer(d / "sonido.json")
+    if not (inf and cruda.exists() and final.exists()):
+        x, inf = sonido.elegir(clips, dur)
+        sonido.escribir(x, cruda)
+        y, inf["limpieza"] = sonido.limpiar(x)
+        sonido.escribir(y, final)
+        _guardar(d / "sonido.json", inf)
+
+    # 2) qué muestra cada cámara y hacia dónde encuadrar
+    vis = _leer(d / "vista.json") or {}
+    for f in clips:
+        if f["nombre"] not in vis:
+            v = vista.mirar(f["archivo"], f["duracion"])
+            vis[f["nombre"]] = {**v, "recorte": vista.encuadre(v, f["ancho"], f["alto"])}
+    _guardar(d / "vista.json", vis)
+    cams = sorted({f["camara"] for f in clips})
+    tipos = {}
+    for c in cams:
+        fs = [f for f in clips if f["camara"] == c]
+        votos = {}
+        for f in fs:
+            votos[vis[f["nombre"]]["tipo"]] = votos.get(vis[f["nombre"]]["tipo"], 0) + f["duracion"]
+        tipos[c] = max(votos, key=votos.get)
+    personas = [c for c in cams if tipos[c] == "persona"]
+
+    # 3) quién habla
+    voz = voz_por_paso(cruda, n)
+    movs = []
+    for c in personas:
+        m = np.full(n, np.nan)
+        for f in (f for f in clips if f["camara"] == c):
+            cache = d / f"boca_{Path(f['nombre']).stem.replace(' ', '_')}.npy"
+            a, z = max(f["pos"], 0.0), min(f["pos"] + f["duracion"], dur)
+            if cache.exists():
+                ap = np.load(cache)
+            else:
+                ap = boca.apertura_rapida(Path(f["archivo"]), max(t_video(f, a), 0), z - a)
+                np.save(cache, ap)
+            mv = boca.movimiento(ap) if np.isfinite(ap).any() else ap
+            i = int(round(a / PASO))
+            m[i:i + len(mv)] = mv[: n - i]
+        movs.append(m)
+    quien = hablantes(movs, voz) if len(movs) > 1 else np.where(voz, 0, -1) if movs else np.full(n, -1)
+
+    # 4) palabras y propuesta de cortes
+    from ..reels.transcribir import cargar_o_transcribir
+    tr = cargar_o_transcribir(cruda, d, contexto=contexto)
+    mapa = MapaEnergia.desde_audio(cruda)
+    palabras = mapa.afinar_palabras(tr["palabras"])
+    for p in palabras:
+        q = quien[int(p["inicio"] / PASO): max(int(p["fin"] / PASO), int(p["inicio"] / PASO) + 1)]
+        q = q[q >= 0]
+        p["quien"] = int(np.bincount(q).argmax()) if len(q) else -1
+    fuera = limpieza.voz_fuera(movs, voz)
+    cortes = limpieza.proponer(palabras, mapa, dur, fuera)
+    r = {"duracion": dur, "clips": clips, "tipos": {str(k): v for k, v in tipos.items()}, "personas": personas,
+         "generales": [c for c in cams if tipos[c] == "general"], "quien": quien.tolist(), "movs": [_lim(m) for m in movs],
+         "voz": voz.astype(int).tolist(), "palabras": palabras, "cortes": cortes, "voz_fuera": fuera, "aparte": aparte,
+         "sonido": inf}
+    _guardar(d / "preparado.json", r)
+    (d / "lectura.txt").write_text(lectura(r, nombres), encoding="utf-8")
+    return r
+
+
+def _nombre(r, q, nombres):
+    return "?" if q < 0 else nombres.get(str(r["personas"][q] + 1), f"P{q + 1}") if r["personas"] else "?"
+
+
+def lectura(r: dict, nombres: dict) -> str:
+    """El guion completo con las propuestas marcadas, para leerlo de corrido."""
+    L = ["# [inicio-fin] QUIÉN texto · ✂ = se quita solo · ❓cN = dudoso (confianza) · (fuera) = nadie en cámara mueve la boca", ""]
+    cs = [c for c in r["cortes"] if c["texto"] or c["fin"] - c["inicio"] > 4]
+    usados = set()
+    for f in limpieza.frases_de(r["palabras"]):
+        for k, c in enumerate(cs):
+            if k not in usados and c["inicio"] <= f["inicio"] + 0.3:
+                usados.add(k)
+                m = "✂" if c["confianza"] >= limpieza.AUTO else f"❓{c.get('id')} ({c['confianza']})"
+                L.append(f"    {m} {c['inicio']:.1f}-{c['fin']:.1f} {c['motivo']}")
+        d = max(f["fin"] - f["inicio"], 0.1)
+        fu = sum(max(0, min(f["fin"], b) - max(f["inicio"], a)) for a, b in r["voz_fuera"]) / d > 0.6
+        L.append(f"[{f['inicio']:.1f}-{f['fin']:.1f}] {_nombre(r, f['quien'], nombres)}{' (fuera)' if fu else ''}: {f['texto']}")
+    return "\n".join(L)
+
+
+def preparar(carpeta: Path, trabajo: Path, solo: list[int] | None = None, nombres: dict | None = None,
+             contexto: str | None = None, avisar=print) -> dict:
+    r = _leer(trabajo / "carpeta.json") or leer(carpeta, trabajo)
+    dec = _leer(trabajo / "decisiones.json", {})
+    nombres = nombres or dec.get("nombres", {})
+    out = {}
+    for i, b in enumerate(r["bloques"], 1):
+        if solo and i not in solo:
+            continue
+        avisar(f"Bloque {i} ({(b['fin'] - b['inicio']) / 60:.1f} min)…")
+        out[i] = preparar_bloque(b, trabajo / f"bloque_{i}", nombres, contexto, avisar)
+    return out
+
+
+# ---------------------------------------------------------------- armar
+
+def _clip_de(clips, cam, a, b):
+    ok = [f for f in clips if f["camara"] == cam and f["pos"] <= a + 1e-3 and f["pos"] + f["duracion"] >= b - 0.05]
+    return max(ok, key=lambda f: f["duracion"]) if ok else None
+
+
+def montar_bloque(r: dict, dec: dict, quitar_dudas=()) -> dict:
+    """Decide tramos y planos de un bloque preparado."""
+    dur = r["duracion"]
+    d = Path(r["_dir"])
+    mapa = MapaEnergia.desde_audio(d / "voz_cruda.wav")
+    aplicar, dudas = limpieza.decidir(r["cortes"], dec)
+    tr = montaje.a_cuadros(limpieza.tramos(aplicar, dur - 0.3, r["palabras"], mapa), FPS)
+    cams = sorted({f["camara"] for f in r["clips"]})
+    ncam = {c: i for i, c in enumerate(cams)}
+    n = len(r["quien"])
+    C = montaje.cobertura(r["clips"], ncam, n)
+    quien = np.array(r["quien"])
+    movs = [np.array([np.nan if x is None else x for x in m]) for m in r["movs"]]
+    gen = [ncam[c] for c in r["generales"]] + [ncam[c] for c in cams if r["tipos"][str(c)] == "vacia"]
+    cam = montaje.pintar(quien, movs, np.array(r["voz"], bool), [ncam[c] for c in r["personas"]], gen, C,
+                         tr[0][0], tr[-1][1])
+    pl = montaje.armar(cam, tr, C, gen)
+    planos = []
+    for p in pl:
+        f = _clip_de(r["clips"], cams[p["cam"]], p["inicio"], p["fin"]) if p["cam"] >= 0 else None
+        if f is None:          # el plano cruza dos archivos de la misma cámara: se busca otra que lo cubra entero
+            f = next((g for c in ([cams[k] for k in gen] + cams) if (g := _clip_de(r["clips"], c, p["inicio"], p["fin"]))), None)
+        planos.append({**p, "clip": f, "camara": f["camara"] if f else None})
+    return {"tramos": tr, "planos": planos, "aplicados": aplicar, "dudas": dudas, "mapa": mapa}
+
+
+def _render_planos(planos, color, vis, tmp: Path, alto: int, hilos: int = 3, ancho: int | None = None) -> list[Path]:
+    from ..color.proceso import _salida_yuv, cadena_color
+    from ..medios import resumen
+    tmp.mkdir(parents=True, exist_ok=True)
+    ancho = ancho or alto * 16 // 9
+    meta = {}
+    for p in planos:
+        meta.setdefault(p["clip"]["archivo"], None)
+    for a in meta:
+        meta[a] = resumen(Path(a))["video"]
+
+    for p in planos:
+        p["luts"] = color.lut(p["clip"], t_video(p["clip"], (p["inicio"] + p["fin"]) / 2))
+
+    def uno(ip):
+        i, p = ip
+        f, v = p["clip"], meta[p["clip"]["archivo"]]
+        w, h, x, y = p.get("recorte") or vis[f["nombre"]]["recorte"]
+        rec = "" if (w, h) == (f["ancho"], f["alto"]) else f"crop={w}:{h}:{x}:{y},"
+        fps_ = "fps=30000/1001," if abs(f["fps"] - FPS) > 0.2 else "fps=30000/1001:round=near,"
+        flt = (f"{rec}scale={ancho}:{alto}:flags=lanczos,{fps_}"
+               f"{cadena_color(p['luts'], v.get('matriz'), v.get('rango'))},{_salida_yuv()},tpad=stop_mode=clone:stop_duration=1,"
+               "setpts=N/(30000/1001)/TB")      # todo plano empieza exactamente en 0
+        out = tmp / f"{i:04d}.mp4"
+        if not out.exists() or p.get("rehacer", True):
+            ent, gr = [], ["-map", "0:v:0", "-vf", flt]
+            if p.get("rotulo"):        # nombre en pantalla, medio segundo después de que aparece la persona
+                ent = ["-i", p["rotulo"]]
+                gr = ["-filter_complex", f"[0:v:0]{flt}[v];[1:v]scale={ancho}:{alto},setpts=PTS-STARTPTS+0.6/TB[r];"
+                      "[v][r]overlay=eof_action=pass:format=yuv420p10,setpts=N/(30000/1001)/TB[o]", "-map", "[o]"]
+            subprocess.run(["ffmpeg", "-v", "error", "-y", *boca._acelerador(), "-ss", f"{max(t_video(f, p['inicio']), 0):.4f}",
+                            "-i", f["archivo"], *ent, *gr, "-an", "-frames:v", str(p["cuadros"]),
+                            "-c:v", "hevc_videotoolbox", "-bf", "0", "-q:v", "60",   # sin cuadros B: al unir no quedan huecos
+                             "-profile:v", "main10", "-tag:v", "hvc1",
+                            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", str(out)], check=True)
+        return out
+
+    with ThreadPoolExecutor(hilos) as ex:
+        return list(ex.map(uno, enumerate(planos)))
+
+
+def hash_corto(t: str) -> int:
+    import zlib
+    return zlib.crc32(t.encode())
+
+
+def _pieza(ruta: str | None, cam: int) -> dict | None:
+    """Intro o cierre ya terminado: entra tal cual, sin color encima, al volumen del episodio."""
+    if not ruta:
+        return None
+    from .carpeta import ficha
+    f = ficha(Path(ruta).expanduser())
+    if not f:
+        raise SystemExit(f"No se puede leer {ruta}")
+    f.update(pos=0.0, ppm=0.0, camara=-1 if cam == 0 else -2)
+    n = int(f["duracion"] * FPS)
+    m = int(round(n / FPS * sonido.SR))
+    x = sonido.leer_audio(f["archivo"], sonido.SR) if f["audio"] else np.zeros((m, 2), np.float32)
+    x = np.repeat(x, 2, 1) if x.shape[1] == 1 else x[:, :2]
+    x = np.pad(x, ((0, max(m - len(x), 0)), (0, 0)))[:m].copy()
+    lufs = sonido.medir(x.mean(axis=1))["lufs"]
+    if lufs > -60:
+        g = 10 ** ((-14 - lufs) / 20)
+        x *= min(g, 0.8 / (np.abs(x).max() + 1e-9))
+    return {"cuadros": n, "audio": x, "plano": {"cam": -1, "camara": f["camara"], "clip": f, "inicio": 0.0, "fin": n / FPS, "bloque": 0}}
+
+
+def _contar(planos):
+    """Cuadros por plano, redondeando sobre el acumulado: nunca se corre la imagen respecto al sonido."""
+    t = c = 0.0
+    for p in planos:
+        t += p["fin"] - p["inicio"]
+        k = round(t * FPS)
+        p["cuadros"], p["sale"] = int(k - c), c / FPS
+        c = k
+    return [p for p in planos if p["cuadros"] > 0]
+
+
+def armar(trabajo: Path, salida: Path, look, solo: list[int] | None = None, alto: int = 1080, desde: float | None = None,
+          hasta: float | None = None, escuchar: bool = True, marca: dict | None = None, fuentes: str = "", avisar=print) -> dict:
+    """Monta el episodio completo. desde/hasta (s del montaje) = solo un pedazo, para ensayar."""
+    dec = _leer(trabajo / "decisiones.json", {})
+    dirs = sorted(trabajo.glob("bloque_*"), key=lambda p: int(p.name.split("_")[1]))
+    orden = solo or dec.get("orden") or [int(p.name.split("_")[1]) for p in dirs]
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    planos, audio, dudas, palabras, juntas, cap, vis, clips, hechos, tipos, quien, aire = [], [], [], [], [], [], {}, [], [], {}, [], 0.0
+    avisos = []
+    intro = _pieza(dec.get("intro"), 0) if desde is None and hasta is None else None
+    cierre = _pieza(dec.get("cierre"), -2) if desde is None and hasta is None else None
+    if intro:
+        aire = intro["cuadros"] / FPS
+        planos.append(intro["plano"])
+        quien += [-1] * int(aire / PASO)
+    for i in orden:
+        d = trabajo / f"bloque_{i}"
+        r = {**_leer(d / "preparado.json"), "_dir": str(d)}
+        m = montar_bloque(r, dec.get(str(i), {}))
+        vis.update(_leer(d / "vista.json"))
+        clips += r["clips"]
+        tipos.update({int(k): v for k, v in r["tipos"].items()})
+        x = sonido.leer_audio(d / "voz.wav", sonido.SR, 1)[:, 0]
+        x, gan = sonido.igualar_voces(x, np.array(r["quien"]))
+        audio.append(sonido.cortar(x, m["tramos"]))
+        s = lambda T: montaje.ventana(m["tramos"], T)
+        for p in m["planos"]:
+            planos.append({**p, "bloque": i})
+        for w in r["palabras"]:
+            t = s((w["inicio"] + w["fin"]) / 2)
+            if t is not None:
+                h = (w["fin"] - w["inicio"]) / 2
+                palabras.append({**w, "inicio": round(aire + t - h, 3), "fin": round(aire + t + h, 3)})
+        q = 0.0
+        for k, (a, b) in enumerate(m["tramos"]):
+            quien += [r["quien"][min(int((a + z * PASO) / PASO), len(r["quien"]) - 1)] for z in range(int((b - a) / PASO))]
+            if k:
+                juntas.append(aire + q)
+            q += b - a
+        for z in m["dudas"]:
+            a = s(z["inicio"] + 0.01)
+            if a is not None:
+                dudas.append({**z, "bloque": i, "t": aire + a, "t_fin": aire + (s(z["fin"] - 0.01) or a + 3)})
+        for c in dec.get(str(i), {}).get("capitulos", []):
+            t = s(c["inicio"])
+            if t is None:
+                t = min((s(a) for a, b in m["tramos"] if a >= c["inicio"]), default=None)
+            if t is not None:
+                cap.append({"t": round(aire + t, 2), "titulo": c["titulo"]})
+        hechos.append({"bloque": i, "original_s": round(r["duracion"], 1), "queda_s": round(q, 1), "cortes": m["aplicados"],
+                       "ganancias": gan, "aparte": r["aparte"], "microfono": r["sonido"]["camara"] + 1})
+        if m["planos"] and any(p["clip"] is None for p in m["planos"]):
+            raise SystemExit(f"Bloque {i}: hay un pedazo sin imagen de ninguna cámara.")
+        aire += q
+    if cierre:
+        planos.append(cierre["plano"])
+        juntas.append(aire)
+    for z in (intro, cierre):
+        if z:
+            vis[z["plano"]["clip"]["nombre"]] = {"recorte": vista.encuadre({"tipo": "vacia", "caras": []}, z["plano"]["clip"]["ancho"], z["plano"]["clip"]["alto"])}
+    planos = _contar(planos)
+    total = sum(p["cuadros"] for p in planos) / FPS
+    if dec.get("nombres"):
+        from . import rotulos
+        for c, k in rotulos.donde(planos, tipos).items():
+            if (nom := dec["nombres"].get(str(c + 1))):
+                planos[k]["rotulo"] = str(rotulos.capa(nom, dec.get("roles", {}).get(str(c + 1), ""), marca or {}, fuentes,
+                                                       trabajo / f"nombre_{c + 1}_{abs(hash_corto(nom + dec.get('roles', {}).get(str(c + 1), '')))}.mov"))
+
+    # control antes de codificar: la sincronía de cada plano contra la voz
+    errores = []
+    sinc = []
+    for i in orden:
+        sinc += control.sincronia([p for p in planos if p["bloque"] == i], trabajo / f"bloque_{i}" / "voz_cruda.wav")
+    fiables = [z for z in sinc if z["nitidez"] > 9]
+    for z in fiables:
+        if abs(z["desfase_s"]) > control.DESFASE_MAX:
+            errores.append(f"{control.hms(z['plano']['sale'])} · {z['archivo']} está corrida {z['desfase_s'] * 1000:.0f} ms")
+    for p in planos:
+        if p.get("salto"):
+            dudas.append({"motivo": "corte sin tapar", "pregunta": "Se ve un salto: no había otra cámara para taparlo. ¿Te sirve?",
+                          "t": p["sale"], "t_fin": p["sale"] + 1, "confianza": 0.5, "texto": "", "bloque": p["bloque"], "inicio": p["inicio"], "fin": p["inicio"]})
+
+    y, vol = sonido.nivelar(np.concatenate(audio))
+    ni, nc = (z["cuadros"] / FPS if z else 0.0 for z in (intro, cierre))
+    y = np.pad(y, (0, sonido.SR))[: int(round((total - nc) * sonido.SR)) - int(round(ni * sonido.SR))].copy()
+    n = int(0.25 * sonido.SR)
+    y[:480] *= np.linspace(0, 1, 480)
+    y[-n:] *= np.linspace(1, 0, n)
+    y = np.concatenate([p for p in ((intro or {}).get("audio"), np.repeat(y[:, None], 2, 1), (cierre or {}).get("audio")) if p is not None])
+    a0, b0 = desde or 0.0, min(hasta or total, total)
+    if desde is not None or hasta is not None:
+        planos = [p for p in planos if p["sale"] + p["cuadros"] / FPS > a0 and p["sale"] < b0]
+        a0, b0 = planos[0]["sale"], planos[-1]["sale"] + planos[-1]["cuadros"] / FPS
+        y = y[int(round(a0 * sonido.SR)): int(round(b0 * sonido.SR))]
+    from .igualar import Colorista
+    color = Colorista.medir(clips, look, trabajo, tipos, avisar)
+    tmp = salida.with_suffix("").parent / (salida.stem + "_planos")
+    if tmp.exists():
+        for f in tmp.glob("[0-9]*.mp4"):
+            f.unlink()
+    partes = _render_planos(planos, color, vis, tmp, alto)
+    wav = tmp / "voz_final.wav"
+    sonido.escribir(y, wav)
+    (tmp / "lista.txt").write_text("".join(f"file '{p.resolve()}'\n" for p in partes))
+    cap = sorted(cap, key=lambda c: c["t"])
+    ex = []
+    if cap and desde is None:
+        md = ";FFMETADATA1\n"
+        for c, sig in zip(cap, cap[1:] + [{"t": total}]):
+            md += f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(c['t'] * 1000)}\nEND={int(sig['t'] * 1000)}\ntitle={c['titulo']}\n"
+        (tmp / "capitulos.txt").write_text(md, encoding="utf-8")
+        ex = ["-i", str(tmp / "capitulos.txt"), "-map_metadata", "2", "-map_chapters", "2"]
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(tmp / "lista.txt"), "-i", str(wav), *ex,
+                    "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(salida)], check=True)
+
+    # control del archivo terminado
+    dv, da = control.duraciones(salida)
+    if abs(dv - da) > 0.08:
+        errores.append(f"La imagen dura {dv:.2f} s y el sonido {da:.2f} s.")
+    if abs(dv - (b0 - a0)) > 0.08:
+        errores.append(f"El archivo dura {dv:.2f} s y debía durar {b0 - a0:.2f} s.")
+    im = control.imagen(salida, dv)
+    errores += [f"{control.hms(t)} · imagen en negro ({k:.1f} s)" for t, k in im["negros"]]
+    avisos += [f"{control.hms(t)} · imagen quieta más de 1 s" for t in im["congelados"] if ni - a0 <= t < total - nc - a0]
+    if abs(vol["lufs"] + 14) > 1:
+        errores.append(f"Volumen final {vol['lufs']} LUFS (debe ser -14).")
+    if vol["pico"] > -0.5:
+        errores.append(f"Picos de sonido en {vol['pico']} dB.")
+    dentro = [w for w in palabras if a0 <= w["inicio"] and w["fin"] <= b0]
+    esperadas = [{**w, "inicio": w["inicio"] - a0, "fin": w["fin"] - a0} for w in dentro]
+    jt = [t - a0 for t in juntas if a0 < t < b0]
+    perdidas = []
+    if escuchar:
+        from ..reels.transcribir import transcribir
+        oido = transcribir(wav)
+        _guardar(tmp / "oido.json", oido)
+        perdidas = control.palabras_perdidas(esperadas, oido["palabras"], jt)
+        avisos += [f"{control.hms(p['t'])} · revisar «{p['palabra']}» junto a un corte" for p in perdidas]
+    resumen = {"video": str(salida), "duracion_s": round(dv, 2), "planos": len(planos), "cortes": len(juntas), "volumen": vol,
+               "sincronia": {"revisados": len(sinc), "medibles": len(fiables),
+                             "peor_ms": round(max((abs(z["desfase_s"]) for z in fiables), default=0) * 1000, 1)},
+               "por_camara_s": {}, "bloques": hechos, "capitulos": cap, "errores": errores, "avisos": avisos}
+    for p in planos:
+        if p["camara"] < 0:
+            continue
+        k = f"cámara {p['camara'] + 1} ({tipos[p['camara']]})"
+        resumen["por_camara_s"][k] = round(resumen["por_camara_s"].get(k, 0) + p["cuadros"] / FPS, 1)
+    # puntos para Jose: pocos y ordenados por importancia
+    dudas = [z for z in dudas if a0 <= z["t"] < b0]
+    dudas.sort(key=lambda z: (-(z.get("importancia", 1)), abs(z["confianza"] - 0.6)))
+    puntos = sorted(dudas[:PUNTOS_MAX], key=lambda z: z["t"])
+    resumen["puntos"] = [{"n": k, "minuto": control.hms(z["t"] - a0), "t": round(z["t"] - a0, 2), "t_fin": round(z["t_fin"] - a0, 2),
+                          "pregunta": z["pregunta"], "motivo": z["motivo"], "texto": z["texto"][:240], "bloque": z["bloque"],
+                          "id": z.get("id"), "inicio": z["inicio"], "fin": z["fin"]} for k, z in enumerate(puntos, 1)]
+    resumen["sin_marcar"] = len(dudas) - len(puntos)
+    _guardar(trabajo / "resumen.json", resumen)
+    _guardar(trabajo / "transcripcion.json", {"palabras": [{k: v for k, v in w.items()} for w in esperadas],
+             "frases": [{"texto": f["texto"], "inicio": f["inicio"], "fin": f["fin"]} for f in limpieza.frases_de(esperadas)]})
+    _guardar(trabajo / "hablantes.json", {"quien": quien[int(a0 / PASO): int(b0 / PASO)]})
+    _guardar(trabajo / "planos.json", [{k: v for k, v in p.items() if k not in ("clip", "luts")} | {"archivo": p["clip"]["nombre"]} for p in planos])
+    return resumen
+
+
+def informe(r: dict) -> str:
+    L = [f"Duración {control.hms(r['duracion_s'])} · {r['planos']} planos · {r['cortes']} cortes · "
+         f"volumen {r['volumen']['lufs']} LUFS (picos {r['volumen']['pico']} dB)",
+         f"Sincronía: {r['sincronia']['medibles']} de {r['sincronia']['revisados']} planos medidos, el peor a {r['sincronia']['peor_ms']} ms",
+         "Tiempo en pantalla: " + " · ".join(f"{k} {control.hms(v)}" for k, v in r["por_camara_s"].items())]
+    L += ["ERRORES:"] + [f"  ✗ {e}" for e in r["errores"]] if r["errores"] else ["Errores: ninguno"]
+    L += [f"  ⚠ {a}" for a in r["avisos"]]
+    L += [f"PUNTOS PARA REVISAR ({len(r['puntos'])}):"]
+    L += [f"  {p['n']}. {p['minuto']} · {p['pregunta']} — {p['motivo']}: «{p['texto'][:110]}»" for p in r["puntos"]]
+    return "\n".join(L)
+
+
+# ---------------------------------------------------------------- reels verticales
+
+def reel(trabajo: Path, t0: float, t1: float, salida: Path, look, avisar=print) -> Path:
+    """Vertical 1080x1920 de un momento del episodio, desde los originales: cada plano, encuadrado en la cara."""
+    planos = _leer(trabajo / "planos.json")
+    clips = {}
+    for d in trabajo.glob("bloque_*"):
+        r = _leer(d / "preparado.json")
+        for f in r["clips"]:
+            clips[(int(d.name.split("_")[1]), f["nombre"])] = (f, r)
+    sel = []
+    for p in planos:
+        ini, fin = p["sale"], p["sale"] + p["cuadros"] / FPS
+        a, b = max(ini, t0), min(fin, t1)
+        if b - a < 1 / FPS or (p["bloque"], p["archivo"]) not in clips:
+            continue
+        f, r = clips[(p["bloque"], p["archivo"])]
+        T = p["inicio"] + a - ini
+        if r["tipos"][str(f["camara"])] != "persona" and r["personas"]:      # el general no cabe en vertical: quien habla
+            q = [x for x in r["quien"][int(T / PASO): int((T + b - a) / PASO)] if x >= 0]
+            c = r["personas"][max(set(q), key=q.count) if q else 0]
+            f = _clip_de(r["clips"], c, T, T + b - a) or f
+        sel.append({"clip": f, "camara": f["camara"], "inicio": T, "fin": T + b - a, "bloque": p["bloque"], "tramo": p["tramo"]})
+    junto = []                                   # dos seguidos de la misma cámara son un solo plano
+    for p in sel:
+        if junto and junto[-1]["clip"] is p["clip"] and abs(junto[-1]["fin"] - p["inicio"]) < 0.01:
+            junto[-1]["fin"] = p["fin"]
+        else:
+            junto.append(p)
+    for p in junto:
+        f = p["clip"]
+        cs = vista.caras_en(f["archivo"], [t_video(f, t) for t in np.linspace(p["inicio"] + 0.2, p["fin"] - 0.2, 3)])
+        cara = np.median([max(c, key=lambda z: z[2]) for c in cs if c], axis=0) if any(cs) else [0.5, 0.35, 0.1]
+        h = f["alto"]
+        w = h * 9 / 16
+        x = float(np.clip(cara[0] * f["ancho"] - w / 2, 0, f["ancho"] - w))
+        p["recorte"] = [int(v) // 2 * 2 for v in (w, h, x, 0)]
+    junto = _contar(junto)
+    from .igualar import Colorista
+    tipos = {f["camara"]: r["tipos"][str(f["camara"])] for f, r in clips.values()}
+    color = Colorista.medir([f for f, _ in clips.values()], look, trabajo, tipos, avisar)
+    tmp = salida.parent / (salida.stem + "_planos")
+    partes = _render_planos(junto, color, {}, tmp, 1920, ancho=1080)
+    (tmp / "lista.txt").write_text("".join(f"file '{p.resolve()}'\n" for p in partes))
+    res = _leer(trabajo / "resumen.json")
+    n = sum(p["cuadros"] for p in junto) / FPS
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(tmp / "lista.txt"), "-ss", f"{t0:.4f}", "-t", f"{n:.4f}",
+                    "-i", res["video"], "-map", "0:v", "-map", "1:a:0", "-c:v", "copy", "-af", f"afade=t=out:st={max(n - 0.2, 0):.3f}:d=0.2",
+                    "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(salida)], check=True)
+    return salida

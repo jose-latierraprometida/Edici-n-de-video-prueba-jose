@@ -68,3 +68,144 @@ def igualar(videos: list[Path], look: Look) -> list[Look]:
         out.append(look.con(nombre=f"{look.nombre}-cam{i}", exposicion=look.exposicion + e,
                             temperatura=look.temperatura + t, tinte=look.tinte + m))
     return out
+
+
+# --- Episodio con varias cámaras distintas ---------------------------------------------------------
+
+def _muestras(video: Path, dur: float) -> np.ndarray:
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(4) as ex:
+        return np.concatenate([c for c in ex.map(lambda t: _cuadro(video, t), np.linspace(0.08, 0.92, MUESTRAS) * dur)
+                               if c is not None])
+
+
+def niveles(v, n: dict):
+    """Imagen gris (Log sin LUT oficial): lleva negros, blancos, brillo y color a su lugar."""
+    x = np.clip((v - n["negro"]) / (n["blanco"] - n["negro"]), 0, 1) ** n["gama"]
+    y = (x @ LUMA)[..., None]
+    return np.clip(y + n["sat"] * (x - y), 0, 1)
+
+
+def es_gris(v: np.ndarray) -> bool:
+    """¿Se ve lavada, como un Log sin convertir? Negros altos y poco color."""
+    y = v @ LUMA
+    sat = np.mean(v.max(axis=1) - v.min(axis=1))
+    return bool(np.percentile(y, 1) > 0.075 and sat < 0.10)
+
+
+CADA = 20.0               # s entre medidas de color a lo largo de cada video
+
+
+class Colorista:
+    """Color que sigue a la cámara: el iPhone cambia solo su balance de blancos y su brillo durante la toma.
+
+    Se mide el blanco de cada video cada CADA segundos y cada plano recibe la corrección de SU momento,
+    así la pared es la misma del primer minuto al último y entre todas las cámaras."""
+
+    def __init__(self, look: Look, carpeta: Path, datos: dict):
+        self.look, self.carpeta, self.d, self._hechos = look, carpeta / "luts", datos, {}
+        self.carpeta.mkdir(parents=True, exist_ok=True)
+
+    @classmethod
+    def medir(cls, clips: list[dict], look: Look, carpeta: Path, tipos: dict, avisar=print) -> "Colorista":
+        import json
+        from concurrent.futures import ThreadPoolExecutor
+
+        from ..color.aplicar import OFICIALES
+        from ..color.lut import leer_cube
+        from ..medios import detectar_entrada, resumen
+        cache = carpeta / "color.json"
+        firma = sorted(f["nombre"] for f in clips)
+        if cache.exists() and (d := json.loads(cache.read_text()))["firma"] == firma:
+            return cls(look, carpeta, d)
+        cams, series = {}, {}
+        for c in sorted({f["camara"] for f in clips}):
+            f = max((f for f in clips if f["camara"] == c), key=lambda f: f["duracion"])
+            v = _muestras(Path(f["archivo"]), f["duracion"])
+            ent = detectar_entrada(resumen(Path(f["archivo"])))[0]
+            k = {"entrada": ent, "niveles": None, "tecnico": None}
+            if ent != "rec709":
+                avisar(f"  ⚠ cámara {c + 1} en {ent}: lleva el look, pero no se iguala con las otras")
+            elif es_gris(v):
+                of = next(iter(sorted(OFICIALES.glob("*[Dd]-*[Ll]og*[Mm]*.cube"))), None) if f["modelo"] == "DJI" else None
+                if of:
+                    k["tecnico"] = str(of)
+                else:
+                    y = v @ LUMA
+                    k["niveles"] = {"negro": float(np.percentile(y, 0.5)) * 0.85, "blanco": min(float(np.percentile(y, 99.7)), 1.0),
+                                    "gama": 1.0, "sat": 1.3}
+                    avisar(f"  cámara {c + 1}: imagen gris (parece Log); se recupera midiendo la imagen. "
+                           "Con el LUT oficial de DJI en luts/oficiales/ quedaría exacta.")
+            cams[c] = k
+
+        def serie(f):
+            k = cams[f["camara"]]
+            if k["entrada"] != "rec709":
+                return f["nombre"], None
+            ts = np.linspace(1, max(f["duracion"] - 1, 1.5), max(int(f["duracion"] / CADA), 3))
+            tab = leer_cube(Path(k["tecnico"])) if k["tecnico"] else None
+            ns = []
+            for t in ts:
+                q = _cuadro(Path(f["archivo"]), float(t))
+                if q is not None and tab:
+                    q = _aplicar_cube(q, *tab)
+                if q is not None and k["niveles"]:
+                    q = niveles(q, k["niveles"])
+                ns.append(None if q is None else neutro(q))
+            ok = [(t, n) for t, n in zip(ts, ns) if n is not None]
+            if len(ok) < 2:
+                return f["nombre"], None
+            N = np.array([n for _, n in ok])
+            m = 2                         # mediana de 5 medidas: un gesto o una manga no cambian el color
+            N = np.array([np.median(N[max(i - m, 0): i + m + 1], axis=0) for i in range(len(N))])
+            return f["nombre"], {"t": [round(float(t), 1) for t, _ in ok], "n": np.round(N, 5).tolist()}
+
+        with ThreadPoolExecutor(6) as ex:
+            series = dict(ex.map(serie, clips))
+        # brillo de referencia: cámaras de personas en color normal
+        def brillos(cs):
+            return [float(np.median(np.array(series[f["nombre"]]["n"]) @ LUMA)) for f in clips
+                    if f["camara"] in cs and series[f["nombre"]]]
+        sanas = [c for c, k in cams.items() if k["entrada"] == "rec709" and not k["niveles"]]
+        b = brillos([c for c in sanas if tipos.get(c) == "persona"]) or brillos(sanas)
+        d = {"firma": firma, "camaras": {str(c): k for c, k in cams.items()}, "series": series,
+             "meta": float(np.median(b)) if b else 0.30}
+        cache.write_text(json.dumps(d))
+        return cls(look, carpeta, d)
+
+    def neutro_en(self, f: dict, t: float) -> np.ndarray | None:
+        s = self.d["series"].get(f["nombre"])
+        if not s:
+            return None
+        return np.array([np.interp(t, s["t"], np.array(s["n"])[:, i]) for i in range(3)])
+
+    def lut(self, f: dict, t: float) -> list[Path]:
+        from ..color.look import transformar
+        from ..color.lut import escribir_cube, rejilla
+        if f["camara"] < 0:               # intro y cierre ya vienen terminados
+            return []
+        k, n, l = self.d["camaras"][str(f["camara"])], self.neutro_en(f, t), self.look
+        g = rejilla(33)
+        niv = dict(k["niveles"]) if k["niveles"] else None
+        clave = (f["camara"], None if n is None else tuple(np.round(n, 2)))
+        if clave in self._hechos:
+            return self._hechos[clave]
+        if n is not None:
+            if niv:                       # el brillo de una imagen gris se lleva con la curva, no con exposición
+                a = float((n @ LUMA) ** (1 / tf.GAMMA_PANTALLA))
+                gam = float(np.clip(np.log(self.d["meta"] ** (1 / tf.GAMMA_PANTALLA)) / np.log(a), 0.6, 1.3))
+                niv["gama"] = gam
+                n = n ** gam
+            te, ti = ajuste(n)
+            e = float(np.clip(np.log2(self.d["meta"] / (n @ LUMA)), -0.5, 0.5))
+            l = l.con(exposicion=l.exposicion + e, temperatura=l.temperatura + te, tinte=l.tinte + ti)
+        v = transformar(niveles(g, niv) if niv else g, k["entrada"], l)
+        ruta = self.carpeta / f"cam{f['camara'] + 1}_{len(self._hechos):03d}.cube"
+        out = ([Path(k["tecnico"])] if k["tecnico"] else []) + [escribir_cube(ruta, v, 33, self.look.nombre)]
+        self._hechos[clave] = out
+        return out
+
+
+def _aplicar_cube(v, n, tabla):
+    i = np.clip(np.round(v * (n - 1)).astype(int), 0, n - 1)
+    return tabla[i[:, 2] * n * n + i[:, 1] * n + i[:, 0]]

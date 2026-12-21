@@ -40,10 +40,10 @@ def apertura(video: Path, desde: float = 0.0, duracion: float | None = None) -> 
     # ancho fijo, alto par según el video (el iPhone guarda 3840x2160 horizontal)
     sonda = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
                             "stream=width,height", "-of", "csv=p=0", str(video)],
-                           capture_output=True, text=True, check=True).stdout.split(",")
+                           capture_output=True, text=True, check=True).stdout.split()[0].split(",")
     w, h = int(sonda[0]), int(sonda[1])
     alto = int(round(ANCHO * h / w / 2) * 2)
-    cmd = ["ffmpeg", "-v", "error", "-ss", f"{desde}"]
+    cmd = ["ffmpeg", "-v", "error", *_acelerador(), "-ss", f"{desde}"]
     if duracion:
         cmd += ["-t", f"{duracion}"]
     cmd += ["-i", str(video), "-vf", f"fps={FPS},scale={ANCHO}:{alto}",
@@ -70,6 +70,30 @@ def apertura(video: Path, desde: float = 0.0, duracion: float | None = None) -> 
             i += 1
     proc.wait()
     return np.array(out, dtype=float)
+
+
+def _acelerador() -> list[str]:
+    import platform
+    return ["-hwaccel", "videotoolbox"] if platform.system() == "Darwin" else []
+
+
+def _pedazo(a):
+    return apertura(Path(a[0]), a[1], a[2])
+
+
+def apertura_rapida(video: Path, desde: float, duracion: float, pedazo: float = 60.0, procesos: int = 4) -> np.ndarray:
+    """Igual que `apertura`, partida en pedazos que se miden a la vez."""
+    import multiprocessing as mp_
+    _modelo()
+    cortes = np.arange(0, duracion, pedazo)
+    tareas = [(str(video), desde + c, min(pedazo, duracion - c)) for c in cortes]
+    with mp_.get_context("spawn").Pool(min(procesos, len(tareas))) as pool:
+        partes = pool.map(_pedazo, tareas, chunksize=1)
+    out = []
+    for (_, _, d), x in zip(tareas, partes):      # cada pedazo ocupa exactamente su lugar
+        n = int(round(d * FPS))
+        out.append(np.concatenate([x[:n], np.full(max(n - len(x), 0), np.nan)]))
+    return np.concatenate(out)
 
 
 def movimiento(ap: np.ndarray, ventana_s: float = 0.6) -> np.ndarray:
