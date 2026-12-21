@@ -5,6 +5,17 @@ import { Cierre } from "./Cierre";
 import type { PropsCierre, PropsSubtitulos } from "./tipos";
 import { CATALOGO } from "./mg";
 import { POR_DEFECTO } from "./mg/comun";
+import { Trailer } from "./piezas/Trailer";
+import { Entrada } from "./piezas/Entrada";
+import { Paso } from "./piezas/Paso";
+import { COLORES, FPS as CINE } from "./piezas/comun";
+
+const marca = { fuentes: [], familia: "Archivo", logo: null, colores: COLORES, cuadros: 60 };
+const PIEZAS: [string, React.FC<any>, object][] = [
+  ["Trailer", Trailer, { ...marca, escenas: [{ tipo: "carta", desde: 0, cuadros: 60, lineas: ["Tu tráiler"] }] }],
+  ["Entrada", Entrada, { ...marca, pulso: 13, ventanas: [] }],
+  ["Paso", Paso, { ...marca, pulso: 13, antes: "", accion: "", despues: "", tajos: [], paneles: [], arriba: "a la", palabra: "Cocina" }],
+];
 
 const ejemplo: PropsSubtitulos = {
   fuentes: [],
@@ -70,6 +81,11 @@ export const Raiz: React.FC = () => (
       durationInFrames: Math.max(1, Math.ceil(props.duracion_s * props.fps)),
     })}
   />
+
+  {PIEZAS.map(([id, C, d]) => (
+    <Composition key={id} id={id} component={C} defaultProps={d as any} width={1920} height={1080} fps={CINE} durationInFrames={60}
+      calculateMetadata={({ props }: { props: any }) => ({ durationInFrames: Math.max(1, props.cuadros) })} />
+  ))}
 
   {Object.entries(CATALOGO).map(([id, x]) => (
     <Composition

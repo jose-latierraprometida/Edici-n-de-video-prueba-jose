@@ -54,3 +54,18 @@ def ttf(familia: str, peso: int = 700) -> Path:
     with urllib.request.urlopen(m.group(1), timeout=60) as r, destino.open("wb") as f:
         shutil.copyfileobj(r, f)
     return destino
+
+
+def ancha(familia: str, ancho: int = 125) -> dict:
+    """La versión ancha (expanded) de una fuente variable que la tenga, con todos sus pesos en un archivo."""
+    carpeta = CACHE / f"{familia.replace(' ', '_')}_Ancha"
+    destino = carpeta / f"{familia.replace(' ', '_')}_Ancha.woff2"
+    if not destino.exists():
+        carpeta.mkdir(parents=True, exist_ok=True)
+        url = ("https://fonts.googleapis.com/css2?family=" + urllib.parse.quote(familia) + f":wdth,wght@{ancho},100..900&display=block")
+        css = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=30).read().decode()
+        src = [re.search(r"url\((https://[^)]+\.woff2)\)", c).group(1)
+               for n, c in re.findall(r"/\*\s*([\w-]+)\s*\*/\s*@font-face\s*{([^}]*)}", css) if n == "latin"]
+        with urllib.request.urlopen(src[0], timeout=60) as r, destino.open("wb") as f:
+            shutil.copyfileobj(r, f)
+    return {"familia": f"{familia} Ancha", "peso": "100 900", "ruta": destino}

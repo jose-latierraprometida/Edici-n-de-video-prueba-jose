@@ -16,3 +16,6 @@ remotion/out/
 proyectos/*/fuentes/*
 !proyectos/*/fuentes/LEEME.md
 remotion/public/acentos/
+# Logos de cada marca en vectores y tomas que usa Remotion: nunca al repositorio
+proyectos/*/logo/
+remotion/public/piezas/

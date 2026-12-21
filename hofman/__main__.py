@@ -106,34 +106,82 @@ def cmd_render(a):
 
 
 def _carpeta_reel(video: Path, a) -> Path:
-    return _salidas(video, a)
+    """Carpeta del reel. Dos videos distintos con el mismo nombre (IMG_0001.mov de dos celulares) no comparten
+    carpeta: el segundo usa NOMBRE_<huella>. origen.json recuerda de qué video es cada una."""
+    from .reels.archivos import firma, guardar_json
+    f = firma(video)
+
+    def es_de_este(d: Path) -> bool:
+        o = d / "origen.json"
+        if o.exists():
+            return json.loads(o.read_text(encoding="utf-8")).get("firma") == f
+        t = d / "transcripcion.json"  # carpeta de antes, sin origen.json
+        if not t.exists():
+            return True
+        try:
+            ws = json.loads(t.read_text(encoding="utf-8")).get("palabras") or []
+        except ValueError:
+            return True
+        return not ws or ws[-1]["fin"] <= resumen(video)["duracion_s"] + 1.5
+    d = _salidas(video, a)
+    if not es_de_este(d):
+        if a.salida:
+            raise SystemExit(f"{d} ya es la carpeta de otro video. Usa otra con --salida "
+                             "(si es el mismo video exportado de nuevo, borra su origen.json).")
+        print(f"Ojo: {d} es de otro video con el mismo nombre.")
+        d = d.with_name(f"{d.name}_{f[:6]}")
+        d.mkdir(parents=True, exist_ok=True)
+        print(f"Este va en {d}")
+    if not (d / "origen.json").exists():
+        guardar_json(d / "origen.json", {"firma": f, "archivo": str(video.resolve())})
+    return d
 
 
 def cmd_reel_cortes(a):
-    from .reels.transcribir import cargar_o_transcribir
+    from .medios import exigir
+    from .reels.archivos import guardar_json
+    from .reels.transcribir import cargar_o_transcribir, quitar_inventadas
     from .reels.energia import MapaEnergia
     from .reels.cortes import planificar
     video = Path(a.video)
+    info = exigir(video)
     d = _carpeta_reel(video, a)
-    t = cargar_o_transcribir(video, d, modelo=a.modelo, contexto=a.contexto)
+    t = cargar_o_transcribir(video, d, modelo=a.modelo, contexto=a.contexto, idioma=a.idioma)
+    idioma = t.get("idioma") or "es"
     mapa = MapaEnergia.desde_audio(video, a.canal)
-    palabras = mapa.afinar_palabras(t["palabras"])
+    # «i»: lugar de cada palabra en la transcripción, para que los subtítulos salgan del plan
+    palabras = mapa.afinar_palabras([dict(w, i=i) for i, w in enumerate(t["palabras"])])
+    palabras, inventadas = quitar_inventadas(palabras, t.get("frases") or [], mapa)
+    if not palabras:
+        raise SystemExit("No oí a nadie hablando en este video, así que no hay reel que cortar. "
+                         "Revisa el micrófono con: hofman audio VIDEO")
+    seguras = sorted(w.get("prob", 1.0) for w in palabras)
+    if seguras[len(seguras) // 2] < 0.5:
+        print(f"Ojo: la transcripción salió muy dudosa. ¿Se habla otro idioma? Se usó «{idioma}»; "
+              "prueba con --idioma auto (o en, pt…).")
     if a.dos_mics:
         from .reels.energia import asignar_hablantes
         palabras = asignar_hablantes(palabras, video)
     ruta_dec = d / "decisiones.json"
-    decisiones = json.loads(ruta_dec.read_text()) if ruta_dec.exists() else {}
+    decisiones = json.loads(ruta_dec.read_text(encoding="utf-8")) if ruta_dec.exists() else {}
     opciones = dict(palmadas=mapa.palmadas(palabras) if a.palmada else None,
-                    quitar_repetidas=not a.conservar_repetidas, largo=a.largo, decisiones=decisiones)
+                    quitar_repetidas=not a.conservar_repetidas, largo=a.largo, decisiones=decisiones, idioma=idioma)
     if (d / "guion.txt").exists():
         from .reels.guion import leer_guion, planificar_guion
         partes = leer_guion(d / "guion.txt")
         print(f"Usando guion.txt ({len(partes)} partes, en ese orden).")
         plan = planificar_guion(palabras, mapa, partes, **opciones)
     else:
-        plan = planificar(palabras, mapa, duracion_total=resumen(video)["duracion_s"], **opciones)
-    plan["opciones"] = {"largo": a.largo, "dos_mics": a.dos_mics, "palmada": a.palmada, "canal": a.canal}
-    (d / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
+        plan = planificar(palabras, mapa, duracion_total=info["duracion_s"], **opciones)
+    for x in plan["tramos"]:
+        x["palabras"]["total"] = len(t["palabras"])  # contando las inventadas, que siguen en la transcripción
+    if inventadas:
+        plan["descartes"].append({"motivo": "texto inventado donde no suena nada",
+                                  "texto": " ".join(w["texto"] for w in inventadas),
+                                  "inicio": inventadas[0]["inicio"], "fin": inventadas[-1]["fin"]})
+    plan["opciones"] = {"largo": a.largo, "dos_mics": a.dos_mics, "palmada": a.palmada, "canal": a.canal,
+                        "conservar_repetidas": a.conservar_repetidas}
+    guardar_json(d / "plan.json", plan)
     print(f"Plan: {d / 'plan.json'}")
     print(f"Duración: {plan['duracion_original_s']} s -> {plan['duracion_final_s']} s")
     from .reels.control import revisar_plan
@@ -146,6 +194,13 @@ def cmd_reel_cortes(a):
         print("Se quita:")
         for x in plan["descartes"]:
             print(f"  {x['inicio']:7.2f}-{x['fin']:7.2f}  [{x['motivo']}] {x['texto']}")
+    if plan["tomas"]:
+        print("Tomas repetidas:")
+        for x in plan["tomas"]:
+            print(f"  {_mmss(x['tomas'][0]['inicio'])}  {x['motivo']}")
+            for n, y in enumerate(x["tomas"], 1):
+                print(f"      {'→' if n == x['elegida'] else ' '} toma {n}: {_mmss(y['inicio'])}-{_mmss(y['fin'])}")
+            print(f"      Cambiar: hofman reel decidir VIDEO --id {x['id']} --toma N | --rechazar (dejar todas)")
     _imprimir_revisar(plan)
 
 
@@ -160,7 +215,7 @@ def _imprimir_revisar(plan):
     for n, x in enumerate(plan["revisar"], 1):
         if x.get("tipo") == "corte":
             estado = "se aplicó" if x["aplicado"] else "NO se aplicó todavía"
-            print(f"\n  [{n}] «corte» en {_mmss(x['marca_s'])} · confianza {x['confianza']} ({x['fuente']}) · {estado}")
+            print(f"\n  [{n}] «{x.get('orden', 'corte')}» en {_mmss(x['marca_s'])} · confianza {x['confianza']} ({x['fuente']}) · {estado}")
             print(f"      Antes:         …{x['contexto_antes']}")
             print(f"      Se quitaría:   {x['se_quitaria']}  (desde {_mmss(x['sugerencia']['inicio'])})")
             print(f"      Después:       {x['contexto_despues']}…")
@@ -172,17 +227,24 @@ def _imprimir_revisar(plan):
 
 
 def cmd_reel_decidir(a):
+    from .medios import exigir
     video = Path(a.video)
+    exigir(video)
     d = _carpeta_reel(video, a)
     ruta = d / "decisiones.json"
-    dec = json.loads(ruta.read_text()) if ruta.exists() else {}
-    dec[a.id] = "aceptar" if a.aceptar else "rechazar" if a.rechazar else float(a.desde)
-    ruta.write_text(json.dumps(dec, indent=1))
-    plan = json.loads((d / "plan.json").read_text())
+    from .reels.archivos import guardar_json
+    if not (d / "plan.json").exists():
+        raise SystemExit(f"Todavía no hay plan en {d}. Primero: hofman reel cortes {video}")
+    dec = json.loads(ruta.read_text(encoding="utf-8")) if ruta.exists() else {}
+    dec[a.id] = ("aceptar" if a.aceptar else "rechazar" if a.rechazar else a.toma if a.toma is not None
+                 else float(a.desde))
+    guardar_json(ruta, dec)
+    plan = json.loads((d / "plan.json").read_text(encoding="utf-8"))
     op = plan.get("opciones", {})
     print(f"Decisión guardada ({a.id}: {dec[a.id]}). Recalculando el plan…")
-    a2 = argparse.Namespace(video=a.video, salida=a.salida, proyecto=a.proyecto, modelo=None, contexto=None,
-                            canal=op.get("canal"), palmada=op.get("palmada", False), conservar_repetidas=False,
+    a2 = argparse.Namespace(video=a.video, salida=a.salida, proyecto=a.proyecto, modelo=None, contexto=None, idioma=None,
+                            canal=op.get("canal"), palmada=op.get("palmada", False),
+                            conservar_repetidas=op.get("conservar_repetidas", False),
                             largo=op.get("largo", False), dos_mics=op.get("dos_mics", False))
     cmd_reel_cortes(a2)
 
@@ -210,31 +272,56 @@ class _Pasos:
                   + (f", {dur_video * fps / total:.1f} fps de salida" if fps else ""))
 
 
+def _revisar_musica(a, dur: float):
+    """Los errores de la música salen antes del render, no después de esperar varios minutos."""
+    if a.musica == "hofman":
+        from .sonido.musica import TONALIDADES
+        if a.tono not in TONALIDADES:
+            raise SystemExit(f"No existe el tono «{a.tono}». Opciones: {', '.join(TONALIDADES)}")
+    elif a.musica == "pista":
+        if not a.pista:
+            raise SystemExit("Falta --pista con la canción.")
+        if not Path(a.pista).is_file():
+            raise SystemExit(f"No encuentro la canción: {a.pista}")
+        try:
+            r = resumen(Path(a.pista))
+        except subprocess.CalledProcessError:
+            r = {"audio": []}
+        if not r["audio"]:
+            raise SystemExit(f"{a.pista} no es un archivo de sonido que se pueda leer.")
+        queda = r["duracion_s"] - a.pista_desde
+        if queda <= 1:
+            raise SystemExit(f"--pista-desde {a.pista_desde:g} cae al final de la canción ({r['duracion_s']:.0f} s).")
+        if queda < dur - 0.5:
+            print(f"Control: la canción dura {queda:.0f} s desde ese punto y el reel {dur:.0f} s: "
+                  "se acabará antes. Usa una más larga o empieza antes con --pista-desde.")
+
+
 def cmd_reel_render(a):
+    from .medios import exigir, tamano
     from .reels.render import renderizar_plan
     pasos = _Pasos()
     video = Path(a.video)
+    exigir(video)
     d = _carpeta_reel(video, a)
     ruta_plan = Path(a.plan) if a.plan else d / "plan.json"
     if not ruta_plan.exists():
         raise SystemExit(f"No hay plan en {ruta_plan}. Primero: hofman reel cortes {video}")
     plan = json.loads(ruta_plan.read_text(encoding="utf-8"))
+    if not plan["tramos"]:
+        raise SystemExit("El plan quedó vacío: no hay nada que exportar. Revisa lo que se quitó en plan.json.")
+    _revisar_musica(a, sum(t["fin"] - t["inicio"] for t in plan["tramos"]) + (a.cierre or 0))
     look = cargar_look(a.look, a)
     info, luts = preparar(video, a, look)
     encuadres = None
     if a.vertical:
-        from .reels.caras import detectar
+        from .reels.caras import cargar_o_detectar
         from .reels.encuadre import planificar_encuadre
-        ruta_caras = d / "caras.json"
-        if ruta_caras.exists():
-            muestras = json.loads(ruta_caras.read_text())
-        else:
-            with pasos("caras"):
-                muestras = detectar(video, info)
-            ruta_caras.write_text(json.dumps(muestras))
-        w, h = (int(n) for n in info["video"]["resolucion"].split("x"))
-        if abs(info["video"].get("rotacion") or 0) in (90, 270):
-            w, h = h, w
+        with pasos("caras"):
+            muestras = cargar_o_detectar(video, info, d / "caras.json")
+        if not any(m["caras"] for m in muestras):
+            print("Control: no vi ninguna cara; el encuadre queda fijo en el centro.")
+        w, h = tamano(info["video"])
         from .reels.encuadre import leer_zooms, respira_de, ubicar_zooms
         eventos = {}
         zooms = leer_zooms(d / "zooms.txt")
@@ -270,11 +357,16 @@ def cmd_reel_render(a):
     if a.cierre:
         with pasos("tarjeta final (Remotion)"):
             cierre = (_tarjeta(video, d, a), a.cierre)
+    from .reels.energia import filtro_voz
+    op = plan.get("opciones") or {}
+    voz = filtro_voz(video, plan["tramos"], op.get("canal"), op.get("dos_mics", False))
+    if voz:
+        print("Voz: venía separada por canales; la centro para que suene en los dos oídos.")
     with pasos("video (ffmpeg)"):
         hecho = renderizar_plan(video, plan, salida, info, luts, borrador=a.borrador, encuadres=encuadres,
                                 capa=capa, tam_salida=tam, acabado=look.acabado, cine=look.cine,
                                 mascara=_mascara(video, d, info, look, plan["tramos"]), detras=detras,
-                                cierre=cierre)
+                                cierre=cierre, voz=voz)
     if a.musica:
         from .sonido.sonorizar import sonorizar
         final = Path(hecho).with_name(Path(hecho).stem + f"_{a.musica}.mp4")
@@ -523,6 +615,11 @@ def cmd_episodio(a):
     elif a.paso == "reel":
         print(episodio.reel(T, a.desde, a.hasta, Path(a.o or T / f"reel_{int(a.desde)}.mp4"),
                             cargar_look(a.look or "podcast", a)))
+    elif a.paso == "animar":
+        from .podcast import trailer
+        guion = json.loads((T / "piezas.json").read_text(encoding="utf-8"))
+        for que in a.respuestas or list(guion):
+            print(trailer.hacer(que, guion, T, cargar_look(a.look or "podcast", a), pr.marca, pr.carpeta, T / "piezas" / f"{que}.mp4"))
 
 
 def cmd_lut(a):
@@ -578,8 +675,8 @@ def main(argv=None):
     s.add_argument("--alto", type=int, default=1080)
     s.set_defaults(f=cmd_podcast, exposicion=None, temperatura=None, tinte=None)
     s = sub.add_parser("episodio", help="podcast completo desde una carpeta con varias cámaras")
-    s.add_argument("paso", choices=["leer", "preparar", "armar", "responder", "reel"])
-    s.add_argument("respuestas", nargs="*", help="responder: 1=si 2=no")
+    s.add_argument("paso", choices=["leer", "preparar", "armar", "responder", "reel", "animar"])
+    s.add_argument("respuestas", nargs="*", help="responder: 1=si 2=no · animar: trailer entrada paso (guion en T/piezas.json)")
     s.add_argument("--carpeta", help="carpeta con todos los videos"); s.add_argument("--trabajo", required=True)
     s.add_argument("--bloques", type=int, nargs="+"); s.add_argument("--nombres", help="1=Susi,2=Nati (número de cámara)")
     s.add_argument("--contexto"); s.add_argument("--look"); s.add_argument("--titulo"); s.add_argument("-o")
@@ -595,9 +692,11 @@ def main(argv=None):
     s.add_argument("--salida"); s.add_argument("--proyecto", default=argparse.SUPPRESS)
     s.add_argument("--modelo", help="modelo de Whisper (por defecto large-v3-turbo)")
     s.add_argument("--contexto", help="nombres o palabras difíciles, para que Whisper los escriba bien")
-    s.add_argument("--canal", type=int, help="0 izquierdo, 1 derecho (si hay dos micrófonos)")
+    s.add_argument("--idioma", help="idioma del video: es (por defecto), en, pt… o auto para reconocerlo")
+    s.add_argument("--canal", type=int, choices=[0, 1], help="0 izquierdo, 1 derecho (si hay dos micrófonos)")
     s.add_argument("--palmada", action="store_true", help="una palmada descarta el intento anterior")
-    s.add_argument("--conservar-repetidas", action="store_true")
+    s.add_argument("--conservar-repetidas", action="store_true",
+                   help="no elegir entre tomas de la misma frase: dejarlas todas")
     s.add_argument("--largo", action="store_true",
                    help="conversación/podcast: los «corte» dudosos no se aplican, van a la lista para revisar")
     s.add_argument("--dos-mics", action="store_true", help="dos micrófonos en estéreo: usa los turnos de cada uno")
@@ -607,6 +706,7 @@ def main(argv=None):
     g = s.add_mutually_exclusive_group(required=True)
     g.add_argument("--aceptar", action="store_true"); g.add_argument("--rechazar", action="store_true")
     g.add_argument("--desde", type=float, help="segundo exacto donde empieza lo que se quita")
+    g.add_argument("--toma", type=int, help="tomas repetidas: número de la toma que se queda")
     s.set_defaults(f=cmd_reel_decidir)
     s = reel.add_parser("render"); comunes(s); s.add_argument("--plan"); s.add_argument("-o")
     s.add_argument("--borrador", action="store_true", help="baja resolución y rápido, para revisar")
@@ -628,6 +728,10 @@ def main(argv=None):
                    help="zoom fijo en tramos alternos (1 = sin zoom). Los zooms animados van en zooms.txt")
     s.set_defaults(f=cmd_reel_render)
 
+    argv = list(sys.argv[1:] if argv is None else argv)
+    for i, x in enumerate(argv[:-1]):  # «--cierre VIDEO»: el video no es la duración de la tarjeta
+        if x == "--cierre" and "render" in argv and not argv[i + 1].replace(".", "", 1).isdigit():
+            argv[i] = "--cierre=4.5"
     a = p.parse_args(argv)
     a.proyecto = getattr(a, "proyecto", None)
     a.f(a)
