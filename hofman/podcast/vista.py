@@ -105,3 +105,77 @@ def encuadre(info: dict, ancho: int, alto: int, prop: float = 16 / 9, ancho_min:
     x = float(np.clip(cx - w / 2, 0, ancho - w))
     y = float(np.clip(cy - h / 2, 0, alto - h))
     return tuple(int(v) // 2 * 2 for v in (w, h, x, y))
+
+
+# ---------------------------------------------------------------- cabezas completas (regla de Jose: nunca recortar a nadie)
+CORONA, MENTON, LADO = 1.12, 0.78, 0.86      # del centro de la cara, en anchos de cara: hasta el pelo, el mentón y cada lado
+
+
+def cabezas(video: str, ts, ancho: int, alto: int) -> list[list[tuple[float, float, float, float]]]:
+    """Por instante, la caja (x0, y0, x1, y1) en píxeles de cada cabeza con su pelo, de izquierda a derecha."""
+    out = []
+    for cs in caras_en(video, ts):
+        cs = [c for c in cs if c[1] < 0.72 and c[2] > 0.025]
+        mayor = max((c[2] for c in cs), default=0)
+        out.append(sorted((x * ancho - LADO * s * ancho, y * alto - CORONA * s * ancho, x * ancho + LADO * s * ancho, y * alto + MENTON * s * ancho)
+                          for x, y, s in cs if s > 0.45 * mayor))
+    return out
+
+
+def juntar(cajas) -> tuple[float, float, float, float]:
+    """La caja que contiene a todas."""
+    a = np.array(cajas)
+    return float(a[:, 0].min()), float(a[:, 1].min()), float(a[:, 2].max()), float(a[:, 3].max())
+
+
+def encuadrar(caja, ancho: int, alto: int, w: float, prop: float = 16 / 9, ve=(0.0, 0.0, 1.0, 1.0), aire: float = 0.04) -> list[int]:
+    """Recorte (w, h, x, y) con `caja` completa y centrada de lado a lado. w = ancho pedido: se abre si la cabeza no cabe
+    y se cierra un poco si el borde de la toma no deja centrarla. ve = zona del cuadro que de verdad se ve (franjas y zoom)."""
+    x0, y0, x1, y1 = caja
+    vx0, vy0, vx1, vy1 = ve
+    cx = (x0 + x1) / 2
+    cabe = max((x1 - x0) / (vx1 - vx0 - 0.02), (y1 - y0) / (vy1 - vy0 - aire - 0.01) * prop)
+    tope = min(ancho, alto * prop)
+    centrado = 2 * min(cx, ancho - cx)
+    w = min(max(min(w, centrado), cabe), tope)
+    h = w / prop
+    x = cx - w / 2
+    if len(ve) and centrado < w:                       # no se puede centrar: al menos que quede entera
+        x = min(max(x, 0), ancho - w)
+    y = min(y0 - (vy0 + aire) * h, (y0 + y1) / 2 - ((vy0 + vy1) / 2 - 0.04) * h)
+    return [int(v) // 2 * 2 for v in (w, h, np.clip(x, 0, ancho - w), np.clip(y, 0, alto - h))]
+
+
+def vertical(cajas: list, ts, ancho: int, alto: int, todas: list | None = None, aire: float = 0.08, acerca: float = 1.25) -> tuple[list[int], list[tuple[float, float]]]:
+    """Recorte 9:16 con la cabeza cerca del borde de arriba (aire = pared encima del pelo) y el rostro centrado.
+    Devuelve el recorte y, si la persona se mueve, el camino [(segundo, x)] para acompañarla despacio, como un camarógrafo.
+    todas = cajas de esa cámara en todo el reel: el tamaño sale de ahí, para que no cambie de un corte a otro."""
+    a, ts = np.array(cajas), np.asarray(ts, float)
+    b = np.array(todas or cajas)
+    y0 = float(np.percentile(b[:, 1], 8))
+    pelo = float(np.median(b[:, 2] - b[:, 0]))
+    h = min(alto, max((alto - y0) / (1 - aire), alto / acerca, pelo / 0.94 * 16 / 9))
+    w = h * 9 / 16
+    cx = (a[:, 0] + a[:, 2]) / 2
+    cx = np.array([np.median(cx[max(k - 1, 0):k + 2]) for k in range(len(cx))])          # una lectura loca no mueve la cámara
+    rejilla = np.arange(ts[0], ts[-1] + 0.25, 0.25)
+    v = np.interp(rejilla, ts, cx)
+    holgura, cam = 0.045 * w, [float(np.median(v[: 8]))]
+    for z in v[1:]:                                    # la cámara solo se mueve cuando la persona se sale de su zona
+        cam.append(float(np.clip(cam[-1], z - holgura, z + holgura)))
+    k = np.exp(-0.5 * (np.arange(-16, 17) / 5) ** 2)
+    cam = np.convolve(np.pad(cam, 16, mode="edge"), k / k.sum(), "valid")
+    xs = np.clip(cam - w / 2, 0, ancho - w)
+    rec = [int(z) // 2 * 2 for z in (w, h, np.median(xs), np.clip(y0 - aire * h, 0, alto - h))]
+    if np.ptp(xs) < 0.03 * w:
+        return rec, []
+    return rec, [(round(float(t), 2), round(float(x), 1)) for t, x in zip(rejilla[::2], xs[::2])]
+
+
+def camino_ffmpeg(camino: list[tuple[float, float]]) -> str:
+    """La x del recorte como expresión de ffmpeg: rampas que se suman."""
+    e = f"{camino[0][1]:.1f}"
+    for (t0, x0), (t1, x1) in zip(camino, camino[1:]):
+        if abs(x1 - x0) >= 0.05:
+            e += f"{x1 - x0:+.1f}*clip((t-{t0:.2f})/{t1 - t0:.2f},0,1)"
+    return e

@@ -269,6 +269,8 @@ def _render_planos(planos, color, vis, tmp: Path, alto: int, hilos: int = 3, anc
         f, v = p["clip"], meta[p["clip"]["archivo"]]
         w, h, x, y = p.get("recorte") or vis[f["nombre"]]["recorte"]
         rec = "" if (w, h) == (f["ancho"], f["alto"]) else f"crop={w}:{h}:{x}:{y},"
+        if p.get("camino"):                     # el encuadre acompaña a la persona; en 4:4:4 avanza de a un píxel
+            rec = f"format=yuv444p10le,crop={w}:{h}:x='{vista.camino_ffmpeg(p['camino'])}':y={y}:exact=1,"
         fps_ = f"framerate=fps={CADENCIA}:scene=100," if f["fps"] > 27 else f"fps={CADENCIA}:round=near,"
         aca, cin = "", ""
         if f["camara"] >= 0:                    # intro y cierre ya vienen terminados
@@ -600,15 +602,25 @@ def reel(trabajo: Path, t0: float, t1: float, salida: Path, look, avisar=print) 
             junto[-1]["fin"] = p["fin"]
         else:
             junto.append(p)
+    vistas: dict[str, list] = {}
     for p in junto:
         f = p["clip"]
-        cs = [] if p.get("centro") else vista.caras_en(
-            f["archivo"], [t_video(f, t) for t in np.linspace(p["inicio"] + 0.2, p["fin"] - 0.2, 3)])
-        cara = np.median([max(c, key=lambda z: z[2]) for c in cs if c], axis=0) if any(cs) else [0.5, 0.35, 0.1]
-        h = f["alto"]
+        d = p["fin"] - p["inicio"]
+        ts = np.linspace(0.1, d - 0.1, int(np.clip(d / 0.6, 3, 90)))
+        cs = [] if p.get("centro") else vista.cabezas(f["archivo"], [t_video(f, p["inicio"] + t) for t in ts], f["ancho"], f["alto"])
+        con = [(t, max(c, key=lambda z: z[2] - z[0])) for t, c in zip(ts, cs) if c]
+        if con:
+            p["_ve"] = ([c for _, c in con], [t for t, _ in con])
+            vistas.setdefault(f["archivo"], []).extend(p["_ve"][0])
+            continue
+        cara, h = [0.5], f["alto"]
         w = h * 9 / 16
         x = float(np.clip(cara[0] * f["ancho"] - w / 2, 0, f["ancho"] - w))
         p["recorte"] = [int(v) // 2 * 2 for v in (w, h, x, 0)]
+    for p in junto:
+        if p.get("_ve"):
+            f = p["clip"]
+            p["recorte"], p["camino"] = vista.vertical(*p.pop("_ve"), f["ancho"], f["alto"], vistas[f["archivo"]])
     junto = _contar(junto)
     from .igualar import Colorista
     tipos = {f["camara"]: r["tipos"][str(f["camara"])] for f, r in clips.values()}
@@ -644,8 +656,8 @@ def palabras_de(trabajo: Path, t0: float, t1: float) -> list[dict]:
             for w in ws if w["inicio"] >= t0 - 0.05 and w["fin"] <= t1 + 0.05]
 
 
-def animar_reel(video: Path, palabras: list[dict], pedidos: list[dict], dur: float, marca: dict, fuentes: str) -> tuple[Path, list]:
-    """Animaciones en la palabra exacta. Devuelve el video y los momentos en que los subtítulos se apartan."""
+def animar_reel(video: Path, palabras: list[dict], pedidos: list[dict], dur: float, marca: dict, fuentes: str) -> tuple[Path, list, list]:
+    """Animaciones en la palabra exacta. Devuelve el video, los momentos en que los subtítulos se apartan y las capas."""
     from .. import animar
     d = video.with_name(video.stem + "_animaciones")
     d.mkdir(exist_ok=True)
@@ -655,7 +667,7 @@ def animar_reel(video: Path, palabras: list[dict], pedidos: list[dict], dur: flo
             print(f"  ojo, {c['tipo']}: {x}")
     listas = animar.capas(capas, marca, d, 1080, 1920, FPS, fuentes)
     out = animar.poner(video, listas, video.with_name(video.stem + "_animado.mp4"))
-    return Path(out), [(c["inicio"], c["fin"]) for c in capas if c["zona"] in ("abajo", "centro")]
+    return Path(out), [(c["inicio"], c["fin"]) for c in capas if c["zona"] in ("abajo", "centro")], capas
 
 
 def subtitular(video: Path, palabras: list[dict], dur: float, estilo: dict, callar=(), salida: Path | None = None) -> Path:
@@ -678,3 +690,42 @@ def subtitular(video: Path, palabras: list[dict], dur: float, estilo: dict, call
                     "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-c:a", "copy",
                     "-movflags", "+faststart", str(out)], check=True)
     return out
+
+
+BAJO_LA_VOZ = 16.0       # dB que la música queda por debajo de la voz mientras se habla
+
+
+def musicalizar(video: Path, dur: float, cancion: str = "emotiva", sal: Path | None = None, efectos=None) -> Path:
+    """Música suave debajo de la voz, que ya viene terminada y no se toca. cancion: un estilo propio o la ruta de una canción."""
+    from ..sonido import musica, pista
+    d = video.with_name(video.stem + "_musica")
+    d.mkdir(exist_ok=True)
+    wav = d / "musica.wav"
+    if cancion in musica.TONALIDADES:
+        musica.guardar_wav(musica.a_rms(musica.componer(dur, [{"desde": 0, "intensidad": .3}, {"desde": dur * .55, "intensidad": .5}], cancion), -20), wav)
+    elif Path(cancion).expanduser().is_file():
+        from ..sonido.sonorizar import _pista_a_medida
+        wav = _pista_a_medida(Path(cancion).expanduser(), dur, wav)
+    else:
+        raise SystemExit(f"No encuentro la canción «{cancion}». Pon la ruta de un archivo o un estilo: {', '.join(musica.TONALIDADES)}.")
+    voz_db, mus_db = _lufs(video), _lufs(wav)
+    out = sal or video.with_name(video.stem + "_con_musica" + video.suffix)
+    # la voz la baja unos 8,5 dB (por eso entra más alta) y en las pausas vuelve a subir; entra en 1,5 s para que no suene a golpe
+    ent, mas, n = [], "", 2
+    if efectos is not None:                      # ya vienen a su volumen, pensados para una voz a -14 LUFS
+        musica.guardar_wav(efectos * 10 ** ((voz_db + 14) / 20), d / "efectos.wav")
+        ent, mas, n = ["-i", str(d / "efectos.wav")], "[2:a]", 3
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(wav), *ent, "-filter_complex",
+                    f"[0:a]aresample=48000,aformat=channel_layouts=stereo,asplit=2[v][k];"
+                    f"[1:a]aresample=48000,aformat=channel_layouts=stereo,volume={voz_db - BAJO_LA_VOZ + 8.5 - mus_db:.2f}dB,equalizer=f=2500:t=q:w=0.8:g=-3,"
+                    f"afade=t=in:d=1.5:curve=qsin,afade=t=out:st={max(dur - 1.2, 0):.2f}:d=1.2[m];"
+                    "[m][k]sidechaincompress=threshold=0.03:ratio=2:attack=80:release=900[b];"
+                    f"[v][b]{mas}amix=inputs={n}:normalize=0:duration=first,alimiter=limit=0.8:level=false[a]",
+                    "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(out)], check=True)
+    return out
+
+
+def _lufs(ruta: Path) -> float:
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(ruta), "-map", "0:a:0", "-af", "aformat=channel_layouts=stereo,ebur128", "-f", "null", "-"],
+                       capture_output=True, text=True).stderr
+    return float(r.rsplit("I:", 1)[1].split("LUFS")[0])

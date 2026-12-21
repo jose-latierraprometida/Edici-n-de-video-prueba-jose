@@ -620,12 +620,18 @@ def cmd_episodio(a):
         t0, t1 = episodio.ajustar_a_palabras(episodio._leer(T / "transcripcion.json")["palabras"], a.desde, a.hasta)
         v = episodio.reel(T, t0, t1, Path(a.o or T / f"reel_{int(a.desde)}.mp4"), cargar_look(a.look or "podcast", a))
         ws, final, callar = episodio.palabras_de(T, t0, t1), v.with_name(v.stem + "_subtitulado.mp4"), []
+        capas, efectos = [], None
         if a.animar:
             pedidos = json.loads(Path(a.animar).read_text(encoding="utf-8"))
-            v, callar = episodio.animar_reel(v, ws, pedidos, t1 - t0, pr.marca, str(pr.carpeta / "fuentes") if pr.carpeta else "")
+            v, callar, capas = episodio.animar_reel(v, ws, pedidos, t1 - t0, pr.marca, str(pr.carpeta / "fuentes") if pr.carpeta else "")
             final = v
-        print(v if a.sin_subtitulos else episodio.subtitular(v, ws, t1 - t0, estilo_de(pr), callar,
-                                                             final if final != v else v.with_name(v.stem + "_subtitulado.mp4")))
+        if not a.sin_subtitulos:
+            v = episodio.subtitular(v, ws, t1 - t0, estilo_de(pr), callar, final if final != v else v.with_name(v.stem + "_subtitulado.mp4"))
+        golpes = episodio._leer(T / "piezas.json", {}).get("foley") or []
+        if capas and golpes and not a.sin_efectos:      # golpes grabados de verdad, uno por elemento
+            from .sonido import foley
+            efectos = foley.para_animaciones(capas, t1 - t0, [tuple(g) for g in golpes])
+        print(v if a.musica == "no" else episodio.musicalizar(v, t1 - t0, a.musica, efectos=efectos))
     elif a.paso == "entrega":
         from .podcast import entrega
         for p in entrega.preparar(T, Path(a.o or T / "entrega"), a.titulo or "episodio"):
@@ -701,6 +707,8 @@ def main(argv=None):
     s.add_argument("--alto", type=int, default=1080); s.add_argument("--desde", type=float); s.add_argument("--hasta", type=float)
     s.add_argument("--sin-escuchar", action="store_true", help="no volver a transcribir el resultado (solo ensayos)")
     s.add_argument("--sin-subtitulos", action="store_true", help="reel: dejarlo limpio")
+    s.add_argument("--sin-efectos", action="store_true", help="reel: animaciones sin sonido")
+    s.add_argument("--musica", default="emotiva", help="reel: ruta de una canción, un estilo propio (emotiva, intima…) o «no»")
     s.add_argument("--animar", help="reel: JSON con animaciones que caen en la palabra (ver «animar --tipos»)")
     s.set_defaults(f=cmd_episodio, exposicion=None, temperatura=None, tinte=None)
     es = sub.add_parser("estilo", help="aprender el estilo de un video de referencia").add_subparsers(dest="sub", required=True)

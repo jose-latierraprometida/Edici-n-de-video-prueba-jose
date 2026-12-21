@@ -8,7 +8,8 @@ export type PropsPaso = PropsMarca & {
   pulso: number;
   antes: string; accion: string; despues: string;      // última toma, tomas de acción, primera toma de lo que sigue
   tajos: number[];                                     // cuadros en que cae el cuchillo
-  paneles: { video: string; texto: string }[];
+  paneles: { video: string; texto: string }[];         // «en la|mesa»: renglón pequeño | renglón grande | …
+  lectura?: number;                                    // pulsos de más para leer los paneles
   arriba: string; palabra: string;
 };
 
@@ -20,7 +21,7 @@ export const Paso: React.FC<PropsPaso> = (p) => {
   useFuentes(p.fuentes);
   const f = useCurrentFrame();
   const P = p.pulso;
-  const CAEN = 4 * P, PANELES = 7 * P, SIMBOLO = 10 * P;
+  const CAEN = 4 * P, PANELES = 7 * P, SIMBOLO = (10 + (p.lectura ?? 0)) * P;
   const T = p.tajos;
   const ult = [...T, CAEN, 5 * P, PANELES, PANELES + P, PANELES + 2 * P, SIMBOLO].filter((g) => g <= f).slice(-1)[0] ?? -99;
   const [tx, ty] = temblor(f, ult, 10);
@@ -71,15 +72,24 @@ export const Paso: React.FC<PropsPaso> = (p) => {
           if (f < a || f > SIMBOLO + 2 * P) return null;
           const e = va(f, a, a + 9), dir = i % 2 ? 1 : -1, x = i * w - INC / 2;
           const cx = (Math.max(0, x - INC / 2) + Math.min(1920, x + w - INC / 2)) / 2;
+          // centro de la franja a la altura del texto grande (el filo está inclinado)
+          const ct = (Math.max(0, x - INC * 0.28) + Math.min(1920, x + w - INC * 0.28)) / 2 + (i === n - 1 ? 14 : 0);
           return (
             <AbsoluteFill key={i} style={{ transform: `translateY(${dir * (1 - e) * 1150}px)`,
               clipPath: `polygon(${x + INC / 2 + 5}px 0, ${x + w + INC / 2 - 5}px 0, ${x + w - INC / 2 - 5}px 1080px, ${x - INC / 2 + 5}px 1080px)` }}>
               <Sequence from={a} layout="none">
-                <div style={{ position: "absolute", left: x + w / 2 - 960, top: 0, width: 1920, height: 1080 }}><Toma video={q.video} dur={5 * P} zoom={[1.16, 1.04]} filtro="contrast(1.08) saturate(1.16)" /></div>
+                <div style={{ position: "absolute", left: x + w / 2 - 960, top: 0, width: 1920, height: 1080 }}><Toma video={q.video} dur={(5 + (p.lectura ?? 0)) * P} zoom={[1.16, 1.04]} filtro="contrast(1.08) saturate(1.16)" /></div>
               </Sequence>
-              <AbsoluteFill style={{ background: "linear-gradient(0deg, rgba(40,2,8,.72) 0%, rgba(40,2,8,0) 24%)" }} />
-              <div style={{ position: "absolute", left: cx - 400, width: 800, bottom: 74, textAlign: "center", fontFamily: p.familia, fontWeight: 800, fontSize: 62, color: c.crema, textTransform: "uppercase",
-                letterSpacing: "0.02em", textShadow: "0 4px 30px rgba(20,0,4,.75)", transform: `translateY(${(1 - va(f, a + 4, a + 13)) * 160}px)` }}>{q.texto}</div>
+              <AbsoluteFill style={{ background: "linear-gradient(0deg, rgba(40,2,8,.72) 0%, rgba(40,2,8,0) 24%)", ...(q.texto.includes("|") ? { background: "linear-gradient(0deg, rgba(40,2,8,.86) 0%, rgba(40,2,8,.5) 30%, rgba(40,2,8,0) 60%)" } : {}) }} />
+              {q.texto.includes("|") ? (
+                <div style={{ position: "absolute", left: ct - 400, width: 800, bottom: 96, textAlign: "center", fontFamily: p.familia, color: c.crema, textTransform: "uppercase", textShadow: "0 4px 30px rgba(20,0,4,.6)" }}>
+                  {q.texto.split("|").map((r, j) => (
+                    <div key={j} style={{ overflow: "hidden", padding: "0 0 6px" }}>
+                      <div style={{ fontWeight: j % 2 ? 900 : 600, fontSize: j % 2 ? 104 : 44, letterSpacing: j % 2 ? "-0.01em" : "0.2em", textIndent: j % 2 ? 0 : "0.2em", lineHeight: j % 2 ? 1.04 : 1.35,
+                        color: j % 2 ? c.crema : c.durazno, transform: `translateY(${(1 - va(f, a + 4 + j * 2, a + 14 + j * 2)) * 115}%)` }}>{r}</div>
+                    </div>))}
+                </div>) : <div style={{ position: "absolute", left: cx - 400, width: 800, bottom: 74, textAlign: "center", fontFamily: p.familia, fontWeight: 800, fontSize: 62, color: c.crema, textTransform: "uppercase",
+                letterSpacing: "0.02em", textShadow: "0 4px 30px rgba(20,0,4,.75)", transform: `translateY(${(1 - va(f, a + 4, a + 13)) * 160}px)` }}>{q.texto}</div>}
             </AbsoluteFill>);
         })}
         {tajadas}

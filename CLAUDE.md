@@ -17,7 +17,11 @@ Hofman tiene dos palabras mayores: **ORGÁNICO y CINEMATOGRÁFICO**.
 - **Guion:** revisar que cada frase quede completa y con sus conectores («con», «yo me siento muy»…).
 - **Zooms:** siempre anclados a la cara. Nunca zoom en cada corte. A cúspide (golpe 0,47 s→1,3),
   B impacto (1,2 s→1,2, curva cine). «Respira» apagado: se vio movido.
-- **Sonido:** solo música, con entrada suave. Sin efectos sintéticos.
+- **Sonido:** música suave con entrada suave, también en los reels del podcast (`--musica`). Sin efectos sintéticos.
+- **Nunca recortar a nadie:** cabeza completa y rostro centrado, contando franjas negras y zoom; si hay dos personas, entran las dos.
+  En vertical, poco aire encima del pelo; si la persona se mueve, el encuadre la acompaña despacio (`vista.encuadrar`, `vista.vertical`).
+- **Efectos:** solo hechos con sonido real grabado en las tomas (`hofman/sonido/foley.py`, golpes en `foley` de `piezas.json`),
+  uno por elemento animado y por debajo de la voz. Graves suaves: el grave exagerado suena a novato.
 - **Sin desenfoque de fondo** (Jose graba en modo cine cuando lo quiera).
 - **Antes de entregar:** leer el «Control» que imprimen `reel cortes` y `reel render` (hofman/reels/control.py)
   y resolverlo; pruebas cortas (5-15 s) del momento en revisión; mandar cada archivo apenas esté listo.

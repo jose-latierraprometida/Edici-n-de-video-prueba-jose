@@ -26,7 +26,9 @@ from ..reels.subtitulos import REMOTION, _navegador, _preparar_remotion
 from ..sonido import cine as sc
 from ..sonido.sintesis import SR
 from . import episodio as ep
+from . import vista
 from . import voz as sonido
+from .carpeta import t_video
 
 FPS = ep.FPS
 PUBLICO = REMOTION / "public" / "piezas"
@@ -45,6 +47,7 @@ class Tomas:
         self.vis = {}
         for i in self.r:
             self.vis.update(ep._leer(trabajo / f"bloque_{i}" / "vista.json"))
+        self.franja = 0.0                    # parte del cuadro que tapan las franjas negras, arriba y abajo
         self.dir = trabajo / "piezas"
         self.dir.mkdir(exist_ok=True)
         if (trabajo / "color.json").exists() and not (self.dir / "color.json").exists():
@@ -72,6 +75,30 @@ class Tomas:
         y = float(np.clip(cy - h / 2, 0, H - h))
         return [int(v) // 2 * 2 for v in (w, h, x, y)]
 
+    def _con_cabezas(self, f: dict, z: dict, t: float, dur: float) -> list[int] | None:
+        """Recorte con las cabezas enteras y centradas en ese instante, contando franjas y zoom. None = no hay nadie."""
+        if z.get("centro"):
+            return None
+        W, H = f["ancho"], f["alto"]
+        ts = np.linspace(t + .02, t + dur - .06, int(np.clip(dur / .5, 2, 7)))
+        por = vista.cabezas(f["archivo"], [t_video(f, x) for x in ts], W, H)
+        todas = [c for cs in por for c in cs]
+        if len([cs for cs in por if cs]) < max(len(por) / 2, 1):
+            return None
+        zm = max(*z.get("zoom", [1.0, 1.09]), 1.07)
+        ve = (.5 - .5 / zm + .008, .42 - (.42 - self.franja) / zm + .012, .5 + .5 / zm - .008, .42 + (.58 - self.franja) / zm - .012)
+        w = (self.vis.get(f["nombre"], {}).get("recorte") or [W])[0] / z.get("cerca", 1.0)
+        fijas = self.vis.get(f["nombre"], {}).get("caras", [])
+        if z.get("cara") is not None and fijas:
+            quien = fijas[z["cara"]][0] * W
+            suyas = [min(cs, key=lambda c: abs((c[0] + c[2]) / 2 - quien)) for cs in por if cs]
+            r = vista.encuadrar(vista.juntar(suyas), W, H, w, ve=ve)
+            otros = [c for cs in por for c in cs if c not in suyas]
+            cortada = lambda c: any(c[0] < b < c[2] for b in (r[2], r[2] + r[0]))
+            if not any(cortada(c) for c in otros):
+                return r
+        return vista.encuadrar(vista.juntar(todas), W, H, w, ve=ve)
+
     def pedir(self, z: dict, t: float, cuadros: int) -> str:
         """z: {"bloque","camara"} o {"archivo"}; t = segundo del bloque o del archivo. Devuelve el nombre de la toma."""
         if z.get("archivo"):
@@ -85,7 +112,7 @@ class Tomas:
             if not f:
                 raise SystemExit(f"La cámara {z['camara']} no tiene imagen en {t:.1f} s del bloque {z['bloque']}.")
         p = {"clip": f, "camara": f["camara"], "inicio": t, "fin": t + cuadros / FPS, "cuadros": cuadros,
-             "recorte": self.marco(f, z.get("cerca", 1.0), z.get("cara"), z.get("centro"))}
+             "recorte": self._con_cabezas(f, z, t, cuadros / FPS) or self.marco(f, z.get("cerca", 1.0), z.get("cara"), z.get("centro"))}
         self.planos.append(p)
         self.nombres.append(None)
         return f"toma:{len(self.planos) - 1}"
@@ -348,7 +375,7 @@ def dibujar(comp: str, props: dict, cuadros: int, salida: Path, cuadro: int | li
                             f"--frame={c}", "--log=error", *nav], cwd=REMOTION, check=True)
         return d
     subprocess.run([*base, "render", "src/index.ts", comp, str(salida.resolve()), f"--props={pj.resolve()}", "--codec=h264", "--crf=12",
-                    "--image-format=jpeg", "--jpeg-quality=96", "--color-space=bt709", f"--concurrency={hilos}", "--muted", "--log=error", f"--scale={escala}", *nav],
+                    "--image-format=jpeg", "--jpeg-quality=96", "--color-space=bt709", f"--concurrency={hilos}", "--muted", "--log=error", "--timeout=120000", f"--scale={escala}", *nav],
                    cwd=REMOTION, check=True)
     return salida
 
@@ -431,7 +458,9 @@ def sonido_entrada(cuadros: int, P: int, tajos: list[np.ndarray]) -> np.ndarray:
     return x
 
 
-def sonido_paso(cuadros: int, P: int, tajos_c: list[int], tajos: list[np.ndarray]) -> np.ndarray:
+def sonido_paso(cuadros: int, P: int, tajos_c: list[int], tajos: list[np.ndarray], lectura: int = 0) -> np.ndarray:
+    """lectura = pulsos de más para leer los paneles: la cocina sigue sonando y el cierre se corre."""
+    fin = 10 + lectura
     p, d, s = P / FPS, cuadros / FPS, lambda c: c / FPS
     m = sc.Mezcla(d + 2)
     m.poner(sc.filo(), .1 * p, -6, .3, .4)
@@ -440,20 +469,22 @@ def sonido_paso(cuadros: int, P: int, tajos_c: list[int], tajos: list[np.ndarray
         m.poner(sc.filo(i, .3), s(c) - .03, -16, (-1) ** i * .5, .3)
     m.poner(sc.subida(1.6 * p, 3), 2.4 * p, -12, 0, .1)
     m.poner(sc.impacto(2.2), 4 * p, -5, 0, .25).poner(sc.llama(2.2), 4 * p - .16, -5, -.2, .2)
-    m.poner(sc.chisporroteo(d - 4 * p + .6), 4 * p, -15, .35, .15).poner(sc.hervor(6.5 * p, 2), 6 * p, -21, -.45, .2)
-    sabor(m, 4 * p, 8, p, 0)
+    m.poner(sc.chisporroteo(d - 4 * p + .6), 4 * p, -15, .35, .15).poner(sc.hervor((6.5 + lectura) * p, 2), 6 * p, -21, -.45, .2)
+    sabor(m, 4 * p, 8 + lectura, p, 0)
     for i, (k, g) in enumerate(((5, -1), (5.5, -7), (5.75, -6), (6.5, -6), (6.75, -5))):
         m.poner(tajos[(i + 1) % len(tajos)], k * p, g, .2 * (-1) ** i, .2)
     for i in range(3):
         m.poner(sc.paso(.4, i, True), (7 + i) * p - .28, -6, (i - 1) * .5, .2)
         m.poner([sc.olla(1), sc.copa(2), sc.olla(4)][i], (7 + i) * p, -8, (i - 1) * .5, .35)
-    m.poner(sc.subida(1.3 * p, 6), 8.9 * p, -10, 0, .1)
-    m.poner(sc.impacto(2.2, 3), 10 * p, -5, 0, .3).poner(sc.paso(.7, 9), 10.9 * p, -7)
-    m.poner(sc.impacto(2, 5), 12 * p, -10, 0, .3).poner(sc.copa(5), 12 * p, -9, .2, .5)
+    for i in range(2 * lectura):                         # mientras se lee, el cuchillo lleva el ritmo bajito
+        m.poner(tajos[i % len(tajos)], (fin - lectura + i / 2) * p, -9, .3 * (-1) ** i, .2)
+    m.poner(sc.subida(1.3 * p, 6), (fin - 1.1) * p, -10, 0, .1)
+    m.poner(sc.impacto(2.2, 3), fin * p, -5, 0, .3).poner(sc.paso(.7, 9), (fin + .9) * p, -7)
+    m.poner(sc.impacto(2, 5), (fin + 2) * p, -10, 0, .3).poner(sc.copa(5), (fin + 2) * p, -9, .2, .5)
     for f in (146.8, 220, 349.2, 440):
-        m.poner(sc.marimba(f), 12 * p, -9, 0, .5)
+        m.poner(sc.marimba(f), (fin + 2) * p, -9, 0, .5)
     x = m.salida(1.9)
-    i = int(12.2 * p * SR)
+    i = int((fin + 2.2) * p * SR)
     x[i:] *= np.exp(-np.arange(len(x) - i) / SR * 2.6)[:, None]
     return x
 
@@ -485,6 +516,7 @@ def hacer(que: str, guion: dict, trabajo: Path, look, marca: dict, dir_proyecto:
     g = guion[que]
     base = _marca_props(marca, dir_proyecto)
     if que == "trailer":
+        T.franja = 138 / 1080                            # las franjas 2.39:1 de Barras
         p = plan(g, T)
         rutas = {} if solo_sonido else T.sacar()
         for e in p["escenas"]:
@@ -515,11 +547,12 @@ def hacer(que: str, guion: dict, trabajo: Path, look, marca: dict, dir_proyecto:
             comp, audio = "Entrada", sonido_entrada(n, P, _tajos_reales(**g["tajos"]))
         else:
             tj = [int(round(x * P)) for x in g.get("tajos_en", (1, 2, 2.5, 3, 3.5))]
-            props = {**base, "pulso": P, "tajos": tj, "arriba": g["arriba"], "palabra": g["palabra"],
+            lec = int(g.get("lectura", 0))
+            props = {**base, "pulso": P, "lectura": lec, "tajos": tj, "arriba": g["arriba"], "palabra": g["palabra"],
                      "antes": _plano_borde(T, g["de"], dec, False, 4 * P + 18), "accion": T.pedir(g["accion"], g["accion"]["t"], 6 * P),
-                     "paneles": [{"video": T.pedir(q, q["t"], 5 * P), "texto": q["texto"]} for q in g["paneles"]],
-                     "despues": _plano_borde(T, g["a"], dec, True, n - 10 * P)}
-            comp, audio = "Paso", sonido_paso(n, P, tj, _tajos_reales(**g["tajos"]))
+                     "paneles": [{"video": T.pedir(q, q["t"], (5 + lec) * P), "texto": q["texto"]} for q in g["paneles"]],
+                     "despues": _plano_borde(T, g["a"], dec, True, n - (10 + lec) * P)}
+            comp, audio = "Paso", sonido_paso(n, P, tj, _tajos_reales(**g["tajos"]), lec)
         audio = cerrar_mezcla(balance(audio, -8, 4.5), n / FPS, -15.0)
         rutas = {} if solo_sonido else T.sacar()
 
