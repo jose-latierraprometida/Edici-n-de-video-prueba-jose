@@ -21,7 +21,8 @@ from . import boca, control, limpieza, montaje, vista, voz as sonido
 from .carpeta import leer, t_video
 from .multicam import PASO, hablantes, voz_por_paso
 
-FPS = 30000 / 1001
+CADENCIA = "24000/1001"   # cadencia de cine; los clips a 30 se funden entre cuadros para que no salten
+FPS = 24000 / 1001
 PUNTOS_MAX = 8
 
 
@@ -184,6 +185,7 @@ def montar_bloque(r: dict, dec: dict, quitar_dudas=()) -> dict:
 
 
 def _render_planos(planos, color, vis, tmp: Path, alto: int, hilos: int = 3, ancho: int | None = None) -> list[Path]:
+    from ..color import acabado, cine
     from ..color.proceso import _salida_yuv, cadena_color
     from ..medios import resumen
     tmp.mkdir(parents=True, exist_ok=True)
@@ -202,17 +204,24 @@ def _render_planos(planos, color, vis, tmp: Path, alto: int, hilos: int = 3, anc
         f, v = p["clip"], meta[p["clip"]["archivo"]]
         w, h, x, y = p.get("recorte") or vis[f["nombre"]]["recorte"]
         rec = "" if (w, h) == (f["ancho"], f["alto"]) else f"crop={w}:{h}:{x}:{y},"
-        fps_ = "fps=30000/1001," if abs(f["fps"] - FPS) > 0.2 else "fps=30000/1001:round=near,"
+        fps_ = f"framerate=fps={CADENCIA}:scene=100," if f["fps"] > 27 else f"fps={CADENCIA}:round=near,"
+        aca, cin = "", ""
+        if f["camara"] >= 0:                    # intro y cierre ya vienen terminados
+            aca = acabado.filtro(color.look.acabado, ancho, alto)
+            if color.look.cine:
+                cin = ";".join(cine.filtro(color.look.cine, ancho, alto, "[c0]", None, "[c1]"))
         flt = (f"{rec}scale={ancho}:{alto}:flags=lanczos,{fps_}"
-               f"{cadena_color(p['luts'], v.get('matriz'), v.get('rango'))},{_salida_yuv()},tpad=stop_mode=clone:stop_duration=1,"
-               "setpts=N/(30000/1001)/TB")      # todo plano empieza exactamente en 0
+               f"{cadena_color(p['luts'], v.get('matriz'), v.get('rango'))}" + (f",{aca}" if aca else "")
+               + (f",format=gbrp16le[c0];{cin};[c1]null" if cin else "")
+               + f",{_salida_yuv()},tpad=stop_mode=clone:stop_duration=1,"
+               f"setpts=N/({CADENCIA})/TB")      # todo plano empieza exactamente en 0
         out = tmp / f"{i:04d}.mp4"
         if not out.exists() or p.get("rehacer", True):
-            ent, gr = [], ["-map", "0:v:0", "-vf", flt]
+            ent, gr = [], ["-filter_complex", f"[0:v:0]{flt}[o]", "-map", "[o]"]
             if p.get("rotulo"):        # nombre en pantalla, medio segundo después de que aparece la persona
                 ent = ["-i", p["rotulo"]]
                 gr = ["-filter_complex", f"[0:v:0]{flt}[v];[1:v]scale={ancho}:{alto},setpts=PTS-STARTPTS+0.6/TB[r];"
-                      "[v][r]overlay=eof_action=pass:format=yuv420p10,setpts=N/(30000/1001)/TB[o]", "-map", "[o]"]
+                      f"[v][r]overlay=eof_action=pass:format=yuv420p10,setpts=N/({CADENCIA})/TB[o]", "-map", "[o]"]
             subprocess.run(["ffmpeg", "-v", "error", "-y", *boca._acelerador(), "-ss", f"{max(t_video(f, p['inicio']), 0):.4f}",
                             "-i", f["archivo"], *ent, *gr, "-an", "-frames:v", str(p["cuadros"]),
                             "-c:v", "hevc_videotoolbox", "-bf", "0", "-q:v", "60",   # sin cuadros B: al unir no quedan huecos
@@ -270,8 +279,8 @@ def armar(trabajo: Path, salida: Path, look, solo: list[int] | None = None, alto
     salida.parent.mkdir(parents=True, exist_ok=True)
     planos, audio, dudas, palabras, juntas, cap, vis, clips, hechos, tipos, quien, aire = [], [], [], [], [], [], {}, [], [], {}, [], 0.0
     avisos = []
-    intro = _pieza(dec.get("intro"), 0) if desde is None and hasta is None else None
-    cierre = _pieza(dec.get("cierre"), -2) if desde is None and hasta is None else None
+    intro = _pieza(dec.get("intro"), 0) if not desde else None
+    cierre = _pieza(dec.get("cierre"), -2) if hasta is None else None
     if intro:
         aire = intro["cuadros"] / FPS
         planos.append(intro["plano"])

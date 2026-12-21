@@ -35,6 +35,6 @@ def donde(planos: list[dict], tipos: dict) -> dict:
     out = {}
     for i, p in enumerate(planos):
         c = p["camara"]
-        if tipos.get(c) == "persona" and c not in out and p["cuadros"] / (30000 / 1001) >= DUR + 1.2:
+        if tipos.get(c) == "persona" and c not in out and p["cuadros"] / (24000 / 1001) >= DUR + 1.2:
             out[c] = i
     return out

@@ -281,3 +281,16 @@ def test_perder_el_hilo_se_marca_pero_no_se_quita():
     dur = ps[-1]["fin"] + 0.3
     cs = [c for c in li.proponer(ps, _mapa(ps, dur), dur) if "hilo" in c["motivo"]]
     assert len(cs) == 1 and cs[0]["confianza"] < li.AUTO
+
+
+def test_los_intentos_no_se_comen_el_saludo_bueno():
+    ps = _palabras("Hola a todas las que están ahí viéndonos a solas o acompañadas.", 1)
+    ps += _palabras("Bienvenidas a este nuevo episodio de hoy.", ps[-1]["fin"] + 1)
+    ps += _palabras("No me gustó. Tres dos uno.", ps[-1]["fin"] + 1)
+    t = ps[-1]["fin"] + 1.5
+    ps += _palabras("Hola a todas las que están ahí a solas o acompañadas.", t)
+    ps += _palabras("Bienvenidas a este nuevo episodio de hoy. " + "bla " * 300, ps[-1]["fin"] + 1)
+    dur = ps[-1]["fin"] + 1
+    m = _mapa(ps, dur)
+    ap, _ = li.decidir(li.proponer(ps, m, dur))
+    assert t - 0.3 <= li.tramos(ap, dur, ps, m)[0][0] <= t

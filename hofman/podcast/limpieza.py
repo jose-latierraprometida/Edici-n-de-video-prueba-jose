@@ -102,13 +102,16 @@ def proponer(palabras: list[dict], mapa: MapaEnergia, dur: float, fuera_cam: lis
     #     Todo lo de antes son intentos y charla de cámara.
     ini = arranque(palabras, fr, dur)
     if ini:
-        pon(0.0, max(ini[0] - 0.25, 0), "antes de empezar", ini[1], _txt(palabras, [i for i, p in enumerate(palabras) if p["fin"] <= ini[0]]))
+        ant = max([p["fin"] for p in palabras if p["fin"] <= ini[0]], default=0.0)      # que no se cuele el «uno» del conteo
+        pon(0.0, max(ini[0] - 0.25, min(ant + 0.08, ini[0] - 0.05), 0), "antes de empezar", ini[1], _txt(palabras, [i for i, p in enumerate(palabras) if p["fin"] <= ini[0]]))
     fin = despedida(palabras, fr, dur)
     if fin:
         pon(fin + 0.8, dur, "después de la despedida", 0.7, _txt(palabras, [i for i, p in enumerate(palabras) if p["inicio"] >= fin]))
 
     # 2) la misma frase dicha otra vez: se queda la última
     for i, f in enumerate(fr):
+        if ini and f["inicio"] < ini[0]:      # los intentos de antes ya salieron; no se pueden comer el saludo bueno
+            continue
         a = _contenido(palabras, f["idx"])
         na = f["norm"].split()
         if len(na) < 5 or len(set(a)) < 3:
