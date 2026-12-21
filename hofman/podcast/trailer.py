@@ -314,6 +314,60 @@ def voz_trailer(p: dict, T: Tomas) -> tuple[np.ndarray, np.ndarray]:
     return y, np.convolve(np.pad(g, k, constant_values=1), np.ones(k) / k, "same")[k:-k]
 
 
+CAMA_DB = -35.0         # cama de cuerdas en la zona que sí reproduce un celular (250-5000 Hz)
+
+
+def _audible(x: np.ndarray) -> np.ndarray:
+    return sc.banda(x, 250, 5000)
+
+
+def cama(p: dict, tonica: float = 73.42) -> np.ndarray:
+    """Cuerdas medias y suaves debajo de las voces: en las pausas nunca queda el parlante en silencio.
+    Crece hasta el golpe grande, se aparta cuando entra la música y vuelve, más cálida, bajo el remate."""
+    s = lambda q: q / FPS
+    dur = p["cuadros"] / FPS
+    fuego = s(next((c for c, k, _ in p["sucesos"] if k == "fuego"), 0))
+    fin = s(next((c for c, k, _ in p["sucesos"] if k == "fin"), p["cuadros"]))
+    r = lambda st, o=0: tonica * 2 ** (st / 12 + o)
+    m = sc.Mezcla(dur + 1, 5)
+    tramos = []                                         # (inicio, fin, notas, dB)
+    primera = min((s(v["cuadro"]) for v in p["voces"]), default=0)
+    t, i = max(primera - 1.0, 0), 0
+    while t < fuego - .1:
+        f = min(t + 7.5, fuego)
+        f = fuego if fuego - f < 3 else f
+        tramos.append((t, f, [(0, 7, 12, 15), (-4, 3, 8, 12), (5, 8, 12, 17), (7, 11, 14, 19)][i % 4], CAMA_DB - 2 + 4 * (t / max(fuego, 1))))
+        t, i = f, i + 1
+    if fin < dur - 1:
+        tramos.append((fin + .3, dur + .6, (3, 7, 10, 15), CAMA_DB - 1))
+    for k, (a, b, notas, db) in enumerate(tramos):
+        x = sc.cuerdas([r(z, 1) for z in notas], b - a + 1.2, .55, 1.0, 20 + k)
+        x = _audible(x) * np.clip((len(x) - np.arange(len(x))) / (1.2 * SR), 0, 1)
+        medio = x[len(x) // 4: len(x) * 3 // 4]
+        m.poner(x / (np.sqrt((medio ** 2).mean()) + 1e-9) * 10 ** (db / 20), a, 0, .25 * (-1) ** k, .25)
+    y = m.salida(2.4)
+    return y[: int((dur + 1) * SR)]
+
+
+def huecos(audio: np.ndarray, voces: list[dict], piso: float = -44.0, largo: float = .25) -> list[tuple[float, float]]:
+    """Momentos dentro de una frase en que un parlante pequeño se quedaría callado: [(segundo, cuánto dura)]."""
+    x, h, out = _audible(audio.mean(1)), int(.05 * SR), []
+    for v in voces:
+        a = v["cuadro"] / FPS
+        b = a + v["x"][2] - v["x"][1]
+        n = 0
+        for i in range(int(a * SR), int(b * SR) + h, h):
+            q = x[i:i + h]
+            callado = i < int(b * SR) and len(q) and 20 * np.log10(np.sqrt((q ** 2).mean()) + 1e-9) < piso
+            if callado:
+                n += 1
+                continue
+            if n * .05 >= largo:
+                out.append((round(i / SR - n * .05, 2), round(n * .05, 2)))
+            n = 0
+    return out
+
+
 def balance(x: np.ndarray, graves: float = -5.0, aire: float = 3.5) -> np.ndarray:
     """Menos sótano y más aire (dB): que se oiga igual de bien en el celular que en unos parlantes."""
     X, f = np.fft.rfft(x, axis=0), np.fft.rfftfreq(len(x), 1 / SR)
@@ -530,7 +584,12 @@ def hacer(que: str, guion: dict, trabajo: Path, look, marca: dict, dir_proyecto:
         mus = balance(musica_trailer(p), -3, 4.5)
         k = min(len(mus), len(v))
         mus = mus[:k] * (10 ** (-20 / 20) / np.sqrt((mus[:k] ** 2).mean()))
-        audio = cerrar_mezcla(v[:k] + mus * baja[:k, None], n / FPS)
+        lecho = cama(p)[:k]
+        mezcla = v[:k] + mus * baja[:k, None]
+        mezcla[:len(lecho)] += lecho
+        audio = cerrar_mezcla(mezcla, n / FPS)
+        for t, d in huecos(audio, p["voces"]):
+            avisar(f"  ⚠ tráiler {t:.1f} s: {d:.2f} s casi en silencio mientras hablan")
     else:
         P = g.get("pulso", 13)
         n = int(round(g["pulsos"] * P))

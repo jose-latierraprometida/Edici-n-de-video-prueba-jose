@@ -22,6 +22,8 @@ Hofman tiene dos palabras mayores: **ORGÁNICO y CINEMATOGRÁFICO**.
   En vertical, poco aire encima del pelo; si la persona se mueve, el encuadre la acompaña despacio (`vista.encuadrar`, `vista.vertical`).
 - **Efectos:** solo hechos con sonido real grabado en las tomas (`hofman/sonido/foley.py`, golpes en `foley` de `piezas.json`),
   uno por elemento animado y por debajo de la voz. Graves suaves: el grave exagerado suena a novato.
+- **Nunca silencio mientras hablan en el tráiler:** la música grave no se oye en un celular; en las pausas debe quedar algo
+  entre 250 y 5000 Hz (`trailer.cama`). `trailer.huecos` avisa si una frase se queda muda.
 - **Sin desenfoque de fondo** (Jose graba en modo cine cuando lo quiera).
 - **Antes de entregar:** leer el «Control» que imprimen `reel cortes` y `reel render` (hofman/reels/control.py)
   y resolverlo; pruebas cortas (5-15 s) del momento en revisión; mandar cada archivo apenas esté listo.

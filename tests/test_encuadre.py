@@ -56,3 +56,16 @@ def test_efectos_caen_en_su_momento(tmp_path):
     for t in (2.0, 4.0):
         a = int((t - .5) * foley.SR)
         assert abs(a / foley.SR + np.argmax(m[a:a + foley.SR]) / foley.SR - t) < .06
+
+
+def test_huecos_solo_dentro_de_las_frases():
+    from hofman.podcast import trailer as t
+    s = t.SR
+    x = .1 * np.sin(2 * np.pi * 800 * np.arange(6 * s) / s)
+    x[2 * s:int(2.6 * s)] = 0                      # pausa muda dentro de la frase
+    x[5 * s:] = .1 * np.sin(2 * np.pi * 50 * np.arange(s) / s)   # solo grave, pero ya no hablan
+    v = [{"cuadro": int(t.FPS), "x": (1, 10.0, 13.5)}]
+    h = t.huecos(np.stack([x, x], 1), v)
+    assert len(h) == 1 and abs(h[0][0] - 2) < .1 and abs(h[0][1] - .6) < .11
+    x[2 * s:int(2.6 * s)] = .02 * np.sin(2 * np.pi * 600 * np.arange(int(2.6 * s) - 2 * s) / s)
+    assert t.huecos(np.stack([x, x], 1), v) == []
