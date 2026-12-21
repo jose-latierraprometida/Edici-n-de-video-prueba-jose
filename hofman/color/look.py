@@ -36,6 +36,8 @@ class Look:
     acabado: dict = field(default_factory=dict)
     # Look de cámara de cine (fondo desenfocado, viñeta, halation…). Ver cine.py
     cine: dict = field(default_factory=dict)
+    # Revelado de película medido en la cara de cada plano. Ver podcast/revelado.py
+    final: dict = field(default_factory=dict)
 
     @classmethod
     def desde_toml(cls, ruta: Path) -> "Look":

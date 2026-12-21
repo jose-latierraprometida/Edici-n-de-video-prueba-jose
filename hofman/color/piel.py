@@ -114,3 +114,21 @@ def apagar_verdes(v, fuerza: float = 0.42):
     q[..., 1:] *= (1 - w)[..., None]
     q[..., 0] *= 1 - 0.22 * w
     return de_lab(q)
+
+
+def revelar(v, piel=None, croma: float | None = None, hacia: float | None = None, negro: float = 2.0, medios: float = 4.0,
+            techo: float = 97.0, sombras: float = 0.35):
+    """Último toque, como un revelado de cine: abre un poco las sombras, aclara la cara y redondea los blancos.
+
+    `piel` = color actual del rostro (RGB); `croma` y `hacia` = cuánto color y hacia dónde debe quedar (Lab).
+    `negro` y `medios` = puntos de claridad (0-100) que suben el negro y la mitad; `sombras` = cuánto tinte pierden los oscuros."""
+    if piel is not None and (croma or hacia):
+        q0 = a_lab(piel)
+        n = a_lab(tono(v, piel, croma or float(np.hypot(*q0[1:])), hacia or float(np.degrees(np.arctan2(q0[2], q0[1]))), 24.0))
+        o = a_lab(v)                       # paredes y telas claras casi no tienen color: se quedan como estaban
+        w = np.clip((np.hypot(o[..., 1], o[..., 2]) - 9) / 9, 0, 1)[..., None]
+        v = de_lab(o + (n - o) * w)
+    q = a_lab(v)
+    l = _curva(np.clip(q[..., :1], 0, 100), [0, 14, 50, 78, 100], [negro, 14 + negro * 1.25, 50 + medios, 78 + medios * .45, techo])
+    k = 1 - sombras * np.clip(1 - q[..., :1] / 28, 0, 1)
+    return de_lab(np.concatenate([l, q[..., 1:] * k], -1))

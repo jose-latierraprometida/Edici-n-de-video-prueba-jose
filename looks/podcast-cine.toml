@@ -16,9 +16,15 @@ altas_fuerza = 0.14
 mist = 0.07
 glow = 0.08
 grano = 0.06
+general = 0.2     # la toma general lleva una quinta parte: sus ventanas ya traen resplandor propio
 
 [cine]
 fondo = 0        # nunca se desenfoca el fondo
 verdes = 0.5
 halation = 0.06
 vineta = 0.30
+
+[final]          # revelado de película, medido en la cara de cada plano (Jose lo aprobó el 21 dic 2026)
+croma = 30.5
+tono = 49.0
+pelicula = 0.6

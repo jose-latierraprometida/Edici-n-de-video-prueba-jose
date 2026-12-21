@@ -69,3 +69,7 @@ Hofman tiene dos palabras mayores: **ORGÁNICO y CINEMATOGRÁFICO**.
 
 ## Color
 - Cada persona se iguala consigo misma entre cámaras; nunca llevar pieles distintas al mismo tono.
+- **Acabado aprobado (21 dic 2026), look `podcast-cine`:** negros abiertos, poco contraste, pieles ni amarillas ni pálidas, y encima un
+  LUT de película muy sutil (`color/pelicula.py`). La sección `[final]` lo mide en la cara de cada plano (`podcast/revelado.py`).
+- **Mist:** suave; en la toma general, una quinta parte (`acabado.general`), porque sus ventanas ya traen resplandor.
+- `revelado.pasar` pone el acabado encima de planos ya terminados: sirve cuando los originales no están a mano.

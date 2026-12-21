@@ -253,6 +253,7 @@ def _render_planos(planos, color, vis, tmp: Path, alto: int, hilos: int = 3, anc
     from ..color import acabado, cine
     from ..color.proceso import _salida_yuv, cadena_color
     from ..medios import resumen
+    from . import revelado
     tmp.mkdir(parents=True, exist_ok=True)
     ancho = ancho or alto * 16 // 9
     meta = {}
@@ -263,6 +264,14 @@ def _render_planos(planos, color, vis, tmp: Path, alto: int, hilos: int = 3, anc
 
     for p in planos:
         p["luts"] = color.lut(p["clip"], t_video(p["clip"], (p["inicio"] + p["fin"]) / 2))
+
+    if color.look.final:                        # el último toque se mide en la cara de cada plano, ya con su color
+        for c in {p["camara"] for p in planos if p["camara"] >= 0}:
+            suyos = [p for p in planos if p["camara"] == c]
+            with ThreadPoolExecutor(3) as ex:
+                ms = list(ex.map(lambda p: revelado.medir(p["clip"]["archivo"], p["fin"] - p["inicio"], t_video(p["clip"], p["inicio"]), 4, p["luts"]), suyos))
+            for p, m in zip(suyos, revelado.suavizar(ms)):
+                p["final"] = revelado.lut(m, color.look.final, color.carpeta)
 
     def uno(ip):
         i, p = ip
@@ -275,14 +284,18 @@ def _render_planos(planos, color, vis, tmp: Path, alto: int, hilos: int = 3, anc
         aca, cin = "", ""
         if f["camara"] >= 0:                    # intro y cierre ya vienen terminados
             ac = color.look.acabado
+            ci = color.look.cine
             if vis.get(f["nombre"], {}).get("tipo") == "general":      # las ventanas grandes lavarían el plano
-                ac = ac | {k: ac.get(k, 0) * 0.45 for k in ("mist", "glow")}
+                g = float(ac.get("general", 0.45))
+                ac = ac | {k: ac.get(k, 0) * g for k in ("mist", "glow")}
+                ci = ci | {"halation": ci.get("halation", 0) * min(g / 0.45, 1)} if ci else ci
             aca = acabado.filtro(ac, ancho, alto)
-            if color.look.cine:
-                cin = ";".join(cine.filtro(color.look.cine, ancho, alto, "[c0]", None, "[c1]"))
+            if ci:
+                cin = ";".join(cine.filtro(ci, ancho, alto, "[c0]", None, "[c1]"))
         flt = (f"{rec}scale={ancho}:{alto}:flags=lanczos,{fps_}"
                f"{cadena_color(p['luts'], v.get('matriz'), v.get('rango'))}" + (f",{aca}" if aca else "")
                + (f",format=gbrp16le[c0];{cin};[c1]null" if cin else "")
+               + (f",{revelado.filtro(p['final'])}" if p.get("final") else "")
                + f",{_salida_yuv()},tpad=stop_mode=clone:stop_duration=1,"
                f"setpts=N/({CADENCIA})/TB")      # todo plano empieza exactamente en 0
         out = tmp / f"p_{_huella(p, flt)}.mp4"          # mismo plano y mismo color: ya está hecho
@@ -309,7 +322,7 @@ def _huella(p: dict, filtro: str) -> str:
     """Identifica un plano por lo que lo produce: archivo, tiempo, color (contenido de los LUT) y rótulo."""
     import hashlib
     h = hashlib.md5()
-    for l in p["luts"]:
+    for l in [*p["luts"], *([p["final"]] if p.get("final") else [])]:
         filtro = filtro.replace(str(l), "")
         h.update(Path(l).read_bytes())
     f = p["clip"]
