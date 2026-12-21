@@ -227,7 +227,7 @@ def _render_planos(planos, color, vis, tmp: Path, alto: int, hilos: int = 3, anc
                       f"[v][r]overlay=eof_action=pass:format=yuv420p10,setpts=N/({CADENCIA})/TB[o]", "-map", "[o]"]
             subprocess.run(["ffmpeg", "-v", "error", "-y", *boca._acelerador(), "-ss", f"{max(t_video(f, p['inicio']), 0):.4f}",
                             "-i", f["archivo"], *ent, *gr, "-an", "-frames:v", str(p["cuadros"]),
-                            "-c:v", "hevc_videotoolbox", "-bf", "0", "-q:v", "60",   # sin cuadros B: al unir no quedan huecos
+                            "-c:v", "hevc_videotoolbox", "-bf", "0", "-q:v", "76",   # sin cuadros B: al unir no quedan huecos
                              "-profile:v", "main10", "-tag:v", "hvc1",
                             "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", str(out)], check=True)
         return out
