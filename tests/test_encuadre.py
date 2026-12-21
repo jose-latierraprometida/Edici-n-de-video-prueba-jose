@@ -64,8 +64,20 @@ def test_huecos_solo_dentro_de_las_frases():
     x = .1 * np.sin(2 * np.pi * 800 * np.arange(6 * s) / s)
     x[2 * s:int(2.6 * s)] = 0                      # pausa muda dentro de la frase
     x[5 * s:] = .1 * np.sin(2 * np.pi * 50 * np.arange(s) / s)   # solo grave, pero ya no hablan
-    v = [{"cuadro": int(t.FPS), "x": (1, 10.0, 13.5)}]
+    v = [{"t": 1.0, "oir": (1, 10.0, 13.5)}]
     h = t.huecos(np.stack([x, x], 1), v)
     assert len(h) == 1 and abs(h[0][0] - 2) < .1 and abs(h[0][1] - .6) < .11
     x[2 * s:int(2.6 * s)] = .02 * np.sin(2 * np.pi * 600 * np.arange(int(2.6 * s) - 2 * s) / s)
     assert t.huecos(np.stack([x, x], 1), v) == []
+
+
+def test_avisa_palabra_cortada():
+    from hofman.podcast import trailer as t
+    s = t.SR
+    x = 1e-4 * np.random.default_rng(1).normal(0, 1, 6 * s)
+    x[2 * s:4 * s] += .1 * np.sin(2 * np.pi * 300 * np.arange(2 * s) / s)      # la voz suena de 2 a 4 s
+    T = type("T", (), {"voz": lambda self, b: x})()
+    v = lambda a, z: [{"t": 1.0, "oir": (1, a, z)}]
+    assert t.palabras_cortadas(T, v(1.9, 4.05)) == []
+    assert [q[1] for q in t.palabras_cortadas(T, v(1.9, 3.7))] == ["final"]
+    assert [q[1] for q in t.palabras_cortadas(T, v(2.3, 4.05))] == ["inicio"]

@@ -197,7 +197,9 @@ def plan(guion: dict, T: Tomas) -> dict:
             b, a, f = z["voz"]
             util = int(round((f - a + z.get("aire", .12)) * FPS))
             n = al_pulso(util + z.get("respiro", 2))
-            voces.append({"cuadro": c, "x": (b, a, f), "eco": z.get("eco", False)})
+            # «oir» = dónde empieza y termina de verdad la voz: Whisper marca el final hasta 0,3 s antes de que acabe la palabra
+            o = z.get("oir", [a, f])
+            voces.append({"cuadro": c, "x": (b, a, f), "oir": (b, *o), "t": c / FPS + o[0] - a + z.get("corre", 0), "eco": z.get("eco", False)})
             cortes = [{"desde": a, **{k: z[k] for k in ("camara", "cerca", "cara", "zoom", "centro") if k in z}}] + z.get("tapas", [])
             for i, q in enumerate(cortes):
                 i0 = int(round((q["desde"] - a) * FPS))
@@ -300,8 +302,8 @@ def voz_trailer(p: dict, T: Tomas) -> tuple[np.ndarray, np.ndarray]:
     n = int((p["cuadros"] / FPS + 5) * SR)
     y, g = np.zeros((n, 2)), np.ones(n)
     for v in p["voces"]:
-        x = _recorte_voz(T, *v["x"])
-        i = max(int(v["cuadro"] / FPS * SR) - int(.04 * SR), 0)
+        x = _recorte_voz(T, *v["oir"])
+        i = max(int((v["t"] - .04) * SR), 0)
         y[i:i + len(x)] += x[:, None]
         if v["eco"]:                           # la última palabra se queda en el aire
             k = int(.6 * SR)
@@ -314,7 +316,7 @@ def voz_trailer(p: dict, T: Tomas) -> tuple[np.ndarray, np.ndarray]:
     return y, np.convolve(np.pad(g, k, constant_values=1), np.ones(k) / k, "same")[k:-k]
 
 
-CAMA_DB = -35.0         # cama de cuerdas en la zona que sí reproduce un celular (250-5000 Hz)
+CAMA_DB = -30.0         # cama de cuerdas en la zona que sí reproduce un celular (250-5000 Hz)
 
 
 def _audible(x: np.ndarray) -> np.ndarray:
@@ -349,12 +351,27 @@ def cama(p: dict, tonica: float = 73.42) -> np.ndarray:
     return y[: int((dur + 1) * SR)]
 
 
+def palabras_cortadas(T, voces: list[dict], cerca: float = 14.0) -> list[tuple[float, str, float]]:
+    """Cortes que caen con la voz todavía sonando: [(segundo del tráiler, «inicio»|«final», dB bajo el nivel de la frase)]."""
+    h, out = int(.03 * SR), []
+    db = lambda x, t: 20 * np.log10(np.sqrt((x[max(int(t * SR), 0):][:h] ** 2).mean()) + 1e-6)
+    for v in voces:
+        b, a, z = v["oir"]
+        x = T.voz(b)
+        nivel = np.percentile([db(x, t) for t in np.arange(a, z, .03)], 80)
+        for lado, t, donde in (("inicio", a - .05, v["t"]), ("final", z + .05, v["t"] + z - a)):
+            d = nivel - db(x, t)
+            if d < cerca:
+                out.append((round(donde, 2), lado, round(float(d), 1)))
+    return out
+
+
 def huecos(audio: np.ndarray, voces: list[dict], piso: float = -44.0, largo: float = .25) -> list[tuple[float, float]]:
     """Momentos dentro de una frase en que un parlante pequeño se quedaría callado: [(segundo, cuánto dura)]."""
     x, h, out = _audible(audio.mean(1)), int(.05 * SR), []
     for v in voces:
-        a = v["cuadro"] / FPS
-        b = a + v["x"][2] - v["x"][1]
+        a = v["t"]
+        b = a + v["oir"][2] - v["oir"][1]
         n = 0
         for i in range(int(a * SR), int(b * SR) + h, h):
             q = x[i:i + h]
@@ -588,6 +605,8 @@ def hacer(que: str, guion: dict, trabajo: Path, look, marca: dict, dir_proyecto:
         mezcla = v[:k] + mus * baja[:k, None]
         mezcla[:len(lecho)] += lecho
         audio = cerrar_mezcla(mezcla, n / FPS)
+        for t, lado, d in palabras_cortadas(T, p["voces"]):
+            avisar(f"  ⚠ tráiler {t:.1f} s: palabra cortada al {lado} (la voz sigue a {d:.0f} dB de su nivel)")
         for t, d in huecos(audio, p["voces"]):
             avisar(f"  ⚠ tráiler {t:.1f} s: {d:.2f} s casi en silencio mientras hablan")
     else:
