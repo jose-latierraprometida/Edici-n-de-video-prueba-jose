@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..color.proceso import linea_concat
 from ..reels.energia import MapaEnergia
 from . import boca, control, limpieza, montaje, vista, voz as sonido
 from .carpeta import leer, t_video
@@ -94,7 +95,7 @@ def preparar_bloque(b: dict, d: Path, nombres: dict, contexto: str | None, avisa
             i = int(round(a / PASO))
             m[i:i + len(mv)] = mv[: n - i]
         movs.append(m)
-    quien = hablantes(movs, voz) if len(movs) > 1 else np.where(voz, 0, -1) if movs else np.full(n, -1)
+    quien = hablantes(movs, voz) if movs else np.full(n, -1)
 
     # 4) palabras y propuesta de cortes
     from ..reels.transcribir import cargar_o_transcribir
@@ -158,13 +159,47 @@ def _clip_de(clips, cam, a, b):
     return max(ok, key=lambda f: f["duracion"]) if ok else None
 
 
+def _insertar(planos: list[dict], insertos: list[dict]) -> list[dict]:
+    """Tomas de apoyo (manos, comida, detalles) que tapan la imagen mientras sigue la voz.
+    {"archivo", "camara" (cuál la grabó), "toma" (s dentro del archivo), "inicio", "fin"} en tiempo del bloque."""
+    from .carpeta import ficha
+    for z in insertos:
+        f = ficha(Path(z["archivo"]).expanduser())
+        a, b = z["inicio"], z["fin"]
+        if not f or z.get("toma", 0) + b - a > f["duracion"] - 0.05:
+            raise SystemExit(f"La toma de apoyo {z['archivo']} no existe o no alcanza para {b - a:.1f} s.")
+        f.update(pos=a - z.get("toma", 0), ppm=0.0, camara=z.get("camara", 1) - 1)
+        out = []
+        for p in planos:
+            x, y = max(p["inicio"], a), min(p["fin"], b)
+            if y - x < 1e-3:
+                out.append(p)
+                continue
+            if x - p["inicio"] > 1e-3:
+                out.append({**p, "fin": x})
+            nuevo = {**p, "inicio": x, "fin": y, "clip": f, "camara": f["camara"], "inserto": True, "salto": False,
+                     "recorte": [f["ancho"], f["alto"], 0, 0]}
+            if out and out[-1]["clip"] is f and abs(out[-1]["fin"] - x) < 1e-6 and out[-1]["tramo"] == p["tramo"]:
+                out[-1]["fin"] = y
+            else:
+                out.append(nuevo)
+            if p["fin"] - y > 1e-3:
+                out.append({**p, "inicio": y})
+        planos = out
+    # un pedacito de menos de un segundo antes o después de la toma de apoyo se vería como un parpadeo
+    for q in (planos[i] for i in range(1, len(planos) - 1) if planos[i - 1].get("inserto") or planos[i + 1].get("inserto")):
+        if not q.get("inserto") and q["fin"] - q["inicio"] < 0.8:
+            raise SystemExit(f"Queda un parpadeo de {q['fin'] - q['inicio']:.1f} s junto a la toma de apoyo en {q['inicio']:.1f}: corre el inserto.")
+    return planos
+
+
 def montar_bloque(r: dict, dec: dict, quitar_dudas=()) -> dict:
     """Decide tramos y planos de un bloque preparado."""
     dur = r["duracion"]
     d = Path(r["_dir"])
     mapa = MapaEnergia.desde_audio(d / "voz_cruda.wav")
     aplicar, dudas = limpieza.decidir(r["cortes"], dec)
-    tr = montaje.a_cuadros(limpieza.tramos(aplicar, dur - 0.3, r["palabras"], mapa), FPS)
+    tr = montaje.a_cuadros(montaje.quitar_huecos(limpieza.tramos(aplicar, dur - 0.3, r["palabras"], mapa), r["clips"]), FPS)
     cams = sorted({f["camara"] for f in r["clips"]})
     ncam = {c: i for i, c in enumerate(cams)}
     n = len(r["quien"])
@@ -172,15 +207,20 @@ def montar_bloque(r: dict, dec: dict, quitar_dudas=()) -> dict:
     quien = np.array(r["quien"])
     movs = [np.array([np.nan if x is None else x for x in m]) for m in r["movs"]]
     gen = [ncam[c] for c in r["generales"]] + [ncam[c] for c in cams if r["tipos"][str(c)] == "vacia"]
+    for e in dec.get("evitar", []):               # momentos en que alguien movió esa cámara (1 = cámara 1)
+        if e["camara"] - 1 in ncam:
+            C[ncam[e["camara"] - 1], max(int(e["inicio"] / PASO), 0): int(np.ceil(e["fin"] / PASO))] = False
+    if not r["personas"] and len(gen) > 1:         # nadie tiene cámara propia: manda la que ve las caras más grandes
+        caras = _leer(d / "vista.json", {})
+        gen.sort(key=lambda k: -max((max((z[2] for z in caras.get(f["nombre"], {}).get("caras", [])[:2]), default=0)
+                                     for f in r["clips"] if ncam[f["camara"]] == k and f["duracion"] > 0.4 * dur), default=0))
+    if dec.get("camaras"):                         # orden puesto a mano: la principal primero; repetir una la muestra más
+        gen = [ncam[c - 1] for c in dec["camaras"] if c - 1 in ncam] if not r["personas"] else gen
     cam = montaje.pintar(quien, movs, np.array(r["voz"], bool), [ncam[c] for c in r["personas"]], gen, C,
                          tr[0][0], tr[-1][1])
     pl = montaje.armar(cam, tr, C, gen)
-    planos = []
-    for p in pl:
-        f = _clip_de(r["clips"], cams[p["cam"]], p["inicio"], p["fin"]) if p["cam"] >= 0 else None
-        if f is None:          # el plano cruza dos archivos de la misma cámara: se busca otra que lo cubra entero
-            f = next((g for c in ([cams[k] for k in gen] + cams) if (g := _clip_de(r["clips"], c, p["inicio"], p["fin"]))), None)
-        planos.append({**p, "clip": f, "camara": f["camara"] if f else None})
+    planos = montaje.con_archivo(pl, r["clips"], cams, gen)
+    planos = _insertar(planos, dec.get("insertos", []))
     return {"tramos": tr, "planos": planos, "aplicados": aplicar, "dudas": dudas, "mapa": mapa}
 
 
@@ -218,8 +258,9 @@ def _render_planos(planos, color, vis, tmp: Path, alto: int, hilos: int = 3, anc
                + (f",format=gbrp16le[c0];{cin};[c1]null" if cin else "")
                + f",{_salida_yuv()},tpad=stop_mode=clone:stop_duration=1,"
                f"setpts=N/({CADENCIA})/TB")      # todo plano empieza exactamente en 0
-        out = tmp / f"{i:04d}.mp4"
-        if not out.exists() or p.get("rehacer", True):
+        out = tmp / f"p_{_huella(p, flt)}.mp4"          # mismo plano y mismo color: ya está hecho
+        if not out.exists():
+            med = out.with_suffix(f".{i}.tmp.mp4")
             ent, gr = [], ["-filter_complex", f"[0:v:0]{flt}[o]", "-map", "[o]"]
             if p.get("rotulo"):        # nombre en pantalla, medio segundo después de que aparece la persona
                 ent = ["-i", p["rotulo"]]
@@ -229,11 +270,24 @@ def _render_planos(planos, color, vis, tmp: Path, alto: int, hilos: int = 3, anc
                             "-i", f["archivo"], *ent, *gr, "-an", "-frames:v", str(p["cuadros"]),
                             "-c:v", "hevc_videotoolbox", "-bf", "0", "-q:v", "76",   # sin cuadros B: al unir no quedan huecos
                              "-profile:v", "main10", "-tag:v", "hvc1",
-                            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", str(out)], check=True)
+                            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", str(med)], check=True)
+            med.replace(out)
         return out
 
     with ThreadPoolExecutor(hilos) as ex:
         return list(ex.map(uno, enumerate(planos)))
+
+
+def _huella(p: dict, filtro: str) -> str:
+    """Identifica un plano por lo que lo produce: archivo, tiempo, color (contenido de los LUT) y rótulo."""
+    import hashlib
+    h = hashlib.md5()
+    for l in p["luts"]:
+        filtro = filtro.replace(str(l), "")
+        h.update(Path(l).read_bytes())
+    f = p["clip"]
+    h.update(repr((f["archivo"], f.get("bytes"), round(f["pos"], 4), f["ppm"], round(p["inicio"], 4), p["cuadros"], p.get("rotulo"), filtro)).encode())
+    return h.hexdigest()[:16]
 
 
 def hash_corto(t: str) -> int:
@@ -282,22 +336,37 @@ def armar(trabajo: Path, salida: Path, look, solo: list[int] | None = None, alto
     salida.parent.mkdir(parents=True, exist_ok=True)
     planos, audio, dudas, palabras, juntas, cap, vis, clips, hechos, tipos, quien, aire = [], [], [], [], [], [], {}, [], [], {}, [], 0.0
     avisos = []
-    intro = _pieza(dec.get("intro"), 0) if not desde else None
-    cierre = _pieza(dec.get("cierre"), -2) if hasta is None else None
-    if intro:
-        aire = intro["cuadros"] / FPS
-        planos.append(intro["plano"])
-        quien += [-1] * int(aire / PASO)
+    # piezas ya terminadas: "intro" (una o varias, al principio), "antes" {"3": ruta} (justo antes de ese bloque) y "cierre"
+    piezas, sonidos = [], []                 # sonidos: [("voz", bloque) | ("pieza", sonido)] en orden
+
+    def entra(ruta):
+        nonlocal aire
+        z = _pieza(ruta, 0)
+        if z:
+            z["t"] = aire
+            piezas.append(z)
+            planos.append(z["plano"])
+            sonidos.append(("pieza", z["audio"]))
+            aire += z["cuadros"] / FPS
+            quien.extend([-1] * (int(aire / PASO) - len(quien)))
+
+    intro = dec.get("intro") or []
+    if solo is None:
+        for ruta in [intro] if isinstance(intro, str) else intro:
+            entra(ruta)
     for i in orden:
+        if solo is None:
+            entra(dec.get("antes", {}).get(str(i)))
         d = trabajo / f"bloque_{i}"
         r = {**_leer(d / "preparado.json"), "_dir": str(d)}
         m = montar_bloque(r, dec.get(str(i), {}))
         vis.update(_leer(d / "vista.json"))
-        clips += r["clips"]
+        clips += [f.update(tipo=r["tipos"][str(f["camara"])]) or f for f in r["clips"]]
         tipos.update({int(k): v for k, v in r["tipos"].items()})
         x = sonido.leer_audio(d / "voz.wav", sonido.SR, 1)[:, 0]
         x, gan = sonido.igualar_voces(x, np.array(r["quien"]))
         audio.append(sonido.cortar(x, m["tramos"]))
+        sonidos.append(("voz", len(audio) - 1))
         s = lambda T: montaje.ventana(m["tramos"], T)
         for p in m["planos"]:
             planos.append({**p, "bloque": i})
@@ -327,12 +396,12 @@ def armar(trabajo: Path, salida: Path, look, solo: list[int] | None = None, alto
         if m["planos"] and any(p["clip"] is None for p in m["planos"]):
             raise SystemExit(f"Bloque {i}: hay un pedazo sin imagen de ninguna cámara.")
         aire += q
-    if cierre:
-        planos.append(cierre["plano"])
-        juntas.append(aire)
-    for z in (intro, cierre):
-        if z:
-            vis[z["plano"]["clip"]["nombre"]] = {"recorte": vista.encuadre({"tipo": "vacia", "caras": []}, z["plano"]["clip"]["ancho"], z["plano"]["clip"]["alto"])}
+    if solo is None:
+        entra(dec.get("cierre"))
+    if piezas and piezas[0]["t"] == 0 and cap and min(c["t"] for c in cap) > 0:      # YouTube pide un capítulo en 0:00
+        cap.append({"t": 0.0, "titulo": dec.get("titulo_intro", "Adelanto")})
+    for z in piezas:
+        vis[z["plano"]["clip"]["nombre"]] = {"recorte": vista.encuadre({"tipo": "vacia", "caras": []}, z["plano"]["clip"]["ancho"], z["plano"]["clip"]["alto"])}
     planos = _contar(planos)
     total = sum(p["cuadros"] for p in planos) / FPS
     if dec.get("nombres"):
@@ -346,7 +415,7 @@ def armar(trabajo: Path, salida: Path, look, solo: list[int] | None = None, alto
     errores = []
     sinc = []
     for i in orden:
-        sinc += control.sincronia([p for p in planos if p["bloque"] == i], trabajo / f"bloque_{i}" / "voz_cruda.wav")
+        sinc += control.sincronia([p for p in planos if p["bloque"] == i and not p.get("inserto")], trabajo / f"bloque_{i}" / "voz_cruda.wav")
     fiables = [z for z in sinc if z["nitidez"] > 9]
     for z in fiables:
         if abs(z["desfase_s"]) > control.DESFASE_MAX:
@@ -356,13 +425,23 @@ def armar(trabajo: Path, salida: Path, look, solo: list[int] | None = None, alto
             dudas.append({"motivo": "corte sin tapar", "pregunta": "Se ve un salto: no había otra cámara para taparlo. ¿Te sirve?",
                           "t": p["sale"], "t_fin": p["sale"] + 1, "confianza": 0.5, "texto": "", "bloque": p["bloque"], "inicio": p["inicio"], "fin": p["inicio"]})
 
-    y, vol = sonido.nivelar(np.concatenate(audio))
-    ni, nc = (z["cuadros"] / FPS if z else 0.0 for z in (intro, cierre))
-    y = np.pad(y, (0, sonido.SR))[: int(round((total - nc) * sonido.SR)) - int(round(ni * sonido.SR))].copy()
+    largos = [len(x) for x in audio]
+    y, vol = sonido.nivelar(np.concatenate(audio))       # todas las voces juntas: el mismo volumen de principio a fin
+    y = np.pad(y, (0, max(sum(largos) - len(y), 0)))
     n = int(0.25 * sonido.SR)
-    y[:480] *= np.linspace(0, 1, 480)
-    y[-n:] *= np.linspace(1, 0, n)
-    y = np.concatenate([p for p in ((intro or {}).get("audio"), np.repeat(y[:, None], 2, 1), (cierre or {}).get("audio")) if p is not None])
+    trozos = []
+    for clase, z in sonidos:
+        if clase == "voz":
+            i0 = sum(largos[:z])
+            v = np.repeat(y[i0: i0 + largos[z]].copy()[:, None], 2, 1)
+            v[:480] *= np.linspace(0, 1, 480)[:, None]
+            v[-n:] *= np.linspace(1, 0, n)[:, None] if z == len(largos) - 1 else 1
+            trozos.append(v)
+        else:
+            trozos.append(z)
+    y = np.concatenate(trozos)
+    m = int(round(total * sonido.SR))
+    y = np.pad(y, ((0, max(m - len(y), 0)), (0, 0)))[:m]
     a0, b0 = desde or 0.0, min(hasta or total, total)
     if desde is not None or hasta is not None:
         planos = [p for p in planos if p["sale"] + p["cuadros"] / FPS > a0 and p["sale"] < b0]
@@ -371,13 +450,14 @@ def armar(trabajo: Path, salida: Path, look, solo: list[int] | None = None, alto
     from .igualar import Colorista
     color = Colorista.medir(clips, look, trabajo, tipos, avisar)
     tmp = salida.with_suffix("").parent / (salida.stem + "_planos")
-    if tmp.exists():
-        for f in tmp.glob("[0-9]*.mp4"):
-            f.unlink()
     partes = _render_planos(planos, color, vis, tmp, alto)
+    completo = desde is None and hasta is None and solo is None
+    for f in tmp.glob("p_*.mp4"):            # planos de un montaje anterior que ya no se usan (un ensayo no borra nada)
+        if completo and f not in partes and ".tmp" not in f.name:
+            f.unlink()
     wav = tmp / "voz_final.wav"
     sonido.escribir(y, wav)
-    (tmp / "lista.txt").write_text("".join(f"file '{p.resolve()}'\n" for p in partes))
+    (tmp / "lista.txt").write_text("".join(linea_concat(p) for p in partes))
     cap = sorted(cap, key=lambda c: c["t"])
     ex = []
     if cap and desde is None:
@@ -396,9 +476,11 @@ def armar(trabajo: Path, salida: Path, look, solo: list[int] | None = None, alto
     if abs(dv - (b0 - a0)) > 0.08:
         errores.append(f"El archivo dura {dv:.2f} s y debía durar {b0 - a0:.2f} s.")
     im = control.imagen(salida, dv)
-    errores += [f"{control.hms(t)} · imagen en negro ({k:.1f} s)" for t, k in im["negros"]]
-    avisos += [f"{control.hms(t)} · imagen quieta más de 1 s" for t in im["congelados"] if ni - a0 <= t < total - nc - a0]
-    col = control.color(salida, [{**p, "sale": p["sale"] - a0} for p in planos])
+    errores += [f"{control.hms(t)} · imagen en negro ({k:.1f} s)" for t, k in im["negros"]
+                if not any(z["t"] - a0 - .5 <= t < z["t"] + z["cuadros"] / FPS - a0 for z in piezas)]
+    avisos += [f"{control.hms(t)} · imagen quieta más de 1 s" for t in im["congelados"]
+               if not any(z["t"] - a0 - .5 <= t < z["t"] + z["cuadros"] / FPS - a0 for z in piezas)]
+    col = control.color(salida, [{**p, "sale": p["sale"] - a0} for p in planos if not p.get("inserto")], esperado=color.esperado(clips))
     if not col["bien"]:
         errores.append(f"El color de la cara cambia entre cámaras: {col['brillo']} de brillo y {col['tono']} de tono "
                        f"(máximo {control.COLOR_BRILLO:.0f} y {control.COLOR_TONO:.0f}).")
@@ -437,7 +519,8 @@ def armar(trabajo: Path, salida: Path, look, solo: list[int] | None = None, alto
     _guardar(trabajo / "transcripcion.json", {"palabras": [{k: v for k, v in w.items()} for w in esperadas],
              "frases": [{"texto": f["texto"], "inicio": f["inicio"], "fin": f["fin"]} for f in limpieza.frases_de(esperadas)]})
     _guardar(trabajo / "hablantes.json", {"quien": quien[int(a0 / PASO): int(b0 / PASO)]})
-    _guardar(trabajo / "planos.json", [{k: v for k, v in p.items() if k not in ("clip", "luts")} | {"archivo": p["clip"]["nombre"]} for p in planos])
+    _guardar(trabajo / "planos.json", [{k: v for k, v in p.items() if k not in ("clip", "luts")} | {"archivo": p["clip"]["nombre"]}
+             | ({"clip": p["clip"]} if p.get("inserto") else {}) for p in planos])
     return resumen
 
 
@@ -469,8 +552,14 @@ def reel(trabajo: Path, t0: float, t1: float, salida: Path, look, avisar=print) 
     for p in planos:
         ini, fin = p["sale"], p["sale"] + p["cuadros"] / FPS
         a, b = max(ini, t0), min(fin, t1)
-        if b - a < 1 / FPS or (p["bloque"], p["archivo"]) not in clips:
+        if b - a < 1 / FPS:
             continue
+        if p.get("inserto"):                         # toma de apoyo: va tal cual, centrada
+            sel.append({"clip": p["clip"], "camara": p["camara"], "inicio": p["inicio"] + a - ini, "fin": p["inicio"] + b - ini,
+                        "bloque": p["bloque"], "tramo": p["tramo"], "centro": True})
+            continue
+        if (p["bloque"], p["archivo"]) not in clips:
+            raise SystemExit(f"Ese momento cruza la intro o una animación ({control.hms(ini)}): elige uno con conversación.")
         f, r = clips[(p["bloque"], p["archivo"])]
         T = p["inicio"] + a - ini
         if r["tipos"][str(f["camara"])] != "persona" and r["personas"]:      # el general no cabe en vertical: quien habla
@@ -486,7 +575,8 @@ def reel(trabajo: Path, t0: float, t1: float, salida: Path, look, avisar=print) 
             junto.append(p)
     for p in junto:
         f = p["clip"]
-        cs = vista.caras_en(f["archivo"], [t_video(f, t) for t in np.linspace(p["inicio"] + 0.2, p["fin"] - 0.2, 3)])
+        cs = [] if p.get("centro") else vista.caras_en(
+            f["archivo"], [t_video(f, t) for t in np.linspace(p["inicio"] + 0.2, p["fin"] - 0.2, 3)])
         cara = np.median([max(c, key=lambda z: z[2]) for c in cs if c], axis=0) if any(cs) else [0.5, 0.35, 0.1]
         h = f["alto"]
         w = h * 9 / 16
@@ -498,7 +588,7 @@ def reel(trabajo: Path, t0: float, t1: float, salida: Path, look, avisar=print) 
     color = Colorista.medir([f for f, _ in clips.values()], look, trabajo, tipos, avisar)
     tmp = salida.parent / (salida.stem + "_planos")
     partes = _render_planos(junto, color, {}, tmp, 1920, ancho=1080)
-    (tmp / "lista.txt").write_text("".join(f"file '{p.resolve()}'\n" for p in partes))
+    (tmp / "lista.txt").write_text("".join(linea_concat(p) for p in partes))
     res = _leer(trabajo / "resumen.json")
     n = sum(p["cuadros"] for p in junto) / FPS
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(tmp / "lista.txt"), "-ss", f"{t0:.4f}", "-t", f"{n:.4f}",

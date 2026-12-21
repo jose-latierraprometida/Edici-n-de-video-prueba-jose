@@ -330,3 +330,25 @@ def test_la_curva_nunca_se_devuelve():
     for cara, pared in (([.42, .33, .30], [.6, .6, .6]), ([.8, .6, .5], [.7, .7, .7]), ([.25, .18, .15], [.8, .8, .8])):
         y = piel.brillo(g, np.array(cara), np.array(pared)) @ piel.LUMA
         assert (np.diff(y) > -1e-6).all() and y[0] < 0.01 and y[-1] > 0.98
+
+
+def test_cocina_rota_entre_las_camaras_abiertas():
+    from hofman.podcast import montaje
+    n = 1200
+    voz = np.ones(n, bool)
+    voz[::17] = False
+    cam = montaje.rotar(voz, np.ones((3, n), bool), [2, 1, 0], 0, 120)
+    cortes = [i for i in range(1, n) if cam[i] != cam[i - 1]]
+    assert set(cam) == {0, 1, 2} and cam[0] != 2                    # abre abierto y usa las tres
+    assert (cam == 2).mean() > 0.5                                  # manda la más cercana
+    assert min(np.diff([0] + cortes)) >= 30 and all(not voz[i] for i in cortes)
+
+
+def test_toma_de_apoyo_tapa_la_imagen_sin_cambiar_el_tiempo(monkeypatch):
+    from hofman.podcast import carpeta, episodio as ep
+    monkeypatch.setattr(carpeta, "ficha", lambda p: {"nombre": p.name, "duracion": 6.0, "ancho": 3840, "alto": 2160})
+    pl = [{"clip": {"n": 1}, "camara": 0, "inicio": 0.0, "fin": 10.0, "tramo": 0}, {"clip": {"n": 2}, "camara": 1, "inicio": 10.0, "fin": 20.0, "tramo": 0}]
+    r = ep._insertar(pl, [{"archivo": "x.mov", "toma": 1.0, "inicio": 8.0, "fin": 12.0}])
+    assert [(p["inicio"], p["fin"], bool(p.get("inserto"))) for p in r] == [(0, 8, False), (8, 12, True), (12, 20, False)]
+    with pytest.raises(SystemExit):
+        ep._insertar(pl, [{"archivo": "x.mov", "toma": 3.0, "inicio": 8.0, "fin": 12.0}])

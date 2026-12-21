@@ -16,15 +16,15 @@ def rejilla(n: int) -> np.ndarray:
 def escribir_cube(ruta: Path, valores: np.ndarray, n: int, titulo: str):
     ruta = Path(ruta)
     ruta.parent.mkdir(parents=True, exist_ok=True)
-    with ruta.open("w", encoding="ascii") as f:
-        f.write(f'TITLE "{titulo}"\nLUT_3D_SIZE {n}\nDOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 1 1\n')
+    with ruta.open("w", encoding="utf-8") as f:
+        f.write(f'TITLE "{" ".join(titulo.replace(chr(34), " ").split())}"\nLUT_3D_SIZE {n}\nDOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 1 1\n')
         np.savetxt(f, np.clip(valores, 0, 1), fmt="%.6f")
     return ruta
 
 
 def leer_cube(ruta: Path):
     n, filas = None, []
-    for linea in Path(ruta).read_text().splitlines():
+    for linea in Path(ruta).read_text(encoding="utf-8", errors="replace").splitlines():
         p = linea.split()
         if not p or p[0].startswith("#"):
             continue

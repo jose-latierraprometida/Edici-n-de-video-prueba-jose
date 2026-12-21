@@ -29,6 +29,19 @@ def de_lab(q):
     return np.where(lin <= .0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - .055)
 
 
+def objetivo(suyo=None) -> tuple[float, float, float]:
+    """(claridad, croma, tono) a los que va un rostro, según el color natural de esa persona (Lab).
+
+    Cerca de la referencia todos quedan en ella (así un mismo rostro no salta entre cámaras). Lejos, manda la
+    persona: una piel oscura sigue oscura y una muy clara sigue clara, con apenas una ayuda de luz."""
+    if suyo is None:
+        return CLARIDAD, CROMA, TONO
+    lejos = lambda x, ref, libre: ref + np.sign(x - ref) * max(abs(x - ref) - libre, 0)
+    c, h = float(np.hypot(*suyo[1:])), float(np.degrees(np.arctan2(suyo[2], suyo[1])))
+    return (float(np.clip(lejos(float(suyo[0]), CLARIDAD, 8), 12, 86)), float(np.clip(lejos(c, CROMA, 10), 5, 38)),
+            float(np.clip(lejos(h, TONO, 9), 25, 78)))
+
+
 def muestra(im: np.ndarray, cara: tuple[float, float, float]) -> np.ndarray | None:
     """Color típico de la piel de una cara (x, y, tamaño en fracciones) en una imagen RGB 0-1. None si no se ve."""
     H, W = im.shape[:2]
@@ -55,7 +68,7 @@ def _curva(x, px, py):
 
 def brillo(v, piel, pared=None, claridad: float = CLARIDAD, claridad_pared: float = PARED[0]):
     """Negro en negro, blanco en blanco, el rostro en su brillo y la pared en el suyo."""
-    lp = float(np.clip(a_lab(piel)[0], 15, 85))
+    lp = float(np.clip(a_lab(piel)[0], 8, 92))
     px, py = [0, lp], [0, float(np.clip(claridad, lp * .7, lp * 1.7))]
     if pared is not None:
         lw = float(a_lab(pared)[0])

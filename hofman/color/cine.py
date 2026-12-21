@@ -11,6 +11,8 @@ Va antes del [acabado] (mist, glow, grano), así el grano queda parejo en todo e
 """
 import math
 
+from .acabado import difuminar
+
 
 def usa_mascara(cine: dict | None) -> bool:
     return bool(cine) and float(cine.get("fondo", 0) or 0) > 0
@@ -37,7 +39,7 @@ def filtro(cine: dict, ancho: int, alto: int, entrada: str, mascara: str | None,
         k = min(g("halation"), 1) * 0.7
         s = 0.006 * lado
         partes.append(f"{actual}split[cnh0][cnh1];[cnh1]colorlevels=rimin=0.78:gimin=0.78:bimin=0.78,"
-                      f"gblur=sigma={s:.1f},colorchannelmixer=rr={k:.3f}:gg={k * 0.28:.3f}:bb={k * 0.06:.3f}[cnh2];"
+                      f"{difuminar(s, ancho, alto)},colorchannelmixer=rr={k:.3f}:gg={k * 0.28:.3f}:bb={k * 0.06:.3f}[cnh2];"
                       f"[cnh0][cnh2]blend=all_mode=screen[cn2]")
         actual = "[cn2]"
     if g("vineta"):

@@ -12,6 +12,9 @@ from pathlib import Path
 
 import numpy as np
 
+from ..medios import sondear
+from .carpeta import dimensiones
+
 URL = ("https://storage.googleapis.com/mediapipe-models/face_landmarker/"
        "face_landmarker/float16/1/face_landmarker.task")
 MODELO = Path.home() / ".cache" / "hofman" / "face_landmarker.task"
@@ -37,11 +40,9 @@ def apertura(video: Path, desde: float = 0.0, duracion: float | None = None) -> 
     opciones = vision.FaceLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(_modelo())),
         running_mode=vision.RunningMode.VIDEO, num_faces=1)
-    # ancho fijo, alto par según el video (el iPhone guarda 3840x2160 horizontal)
-    sonda = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                            "stream=width,height", "-of", "csv=p=0", str(video)],
-                           capture_output=True, text=True, check=True).stdout.split()[0].split(",")
-    w, h = int(sonda[0]), int(sonda[1])
+    # ancho fijo, alto par según el video ya enderezado (el iPhone guarda 3840x2160 horizontal)
+    w, h = dimensiones(next(s for s in sondear(video)["streams"] if s["codec_type"] == "video"
+                            and not s.get("disposition", {}).get("attached_pic")))
     alto = int(round(ANCHO * h / w / 2) * 2)
     cmd = ["ffmpeg", "-v", "error", *_acelerador(), "-ss", f"{desde}"]
     if duracion:

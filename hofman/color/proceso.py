@@ -8,7 +8,13 @@ from ..medios import requiere
 
 def _esc(ruta: Path) -> str:
     s = str(Path(ruta).resolve())
-    return "'" + s.replace("\\", "\\\\").replace("'", "'\\''").replace(":", "\\:") + "'"
+    # el apóstrofo se escapa dos veces: ffmpeg lee primero el grafo y después las opciones del filtro
+    return "'" + s.replace("\\", "\\\\").replace("'", "'\\\\\\''").replace(":", "\\:") + "'"
+
+
+def linea_concat(ruta: Path) -> str:
+    """Renglón de una lista de `-f concat`, también para carpetas con apóstrofo («Jose's podcast»)."""
+    return "file '" + str(Path(ruta).resolve()).replace("'", "'\\''") + "'\n"
 
 
 def cadena_color(luts: list[Path], matriz: str | None, rango: str | None) -> str:

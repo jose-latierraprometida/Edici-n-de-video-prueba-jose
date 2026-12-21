@@ -109,6 +109,36 @@ class Colorista:
 
     @classmethod
     def medir(cls, clips: list[dict], look: Look, carpeta: Path, tipos: dict, avisar=print) -> "Colorista":
+        c = cls._medir(clips, look, carpeta, tipos, avisar)
+        c._personas(clips, tipos)
+        return c
+
+    def _personas(self, clips: list[dict], tipos: dict):
+        """A qué color va cada rostro: el SUYO. Cada persona conserva su piel; solo se iguala consigo misma entre cámaras.
+        Su claridad natural se lee contra la pared, que es la misma para todos (así no depende de la exposición)."""
+        from ..color import piel
+        from ..color.look import _balance
+        suyo = {}
+        for f in clips:
+            k, p, s = self.d["camaras"].get(str(f["camara"])), self.d.get("pieles", {}).get(f["nombre"]), self.d["series"].get(f["nombre"])
+            if not k or not p or not s or k["niveles"]:        # a una imagen gris no se le puede leer el color de nadie
+                continue
+            n = np.median(np.array(s["n"]), axis=0)
+            te, ti = ajuste(n)
+            pared = float(np.clip((n @ LUMA) * self.d.get("paredes", {}).get(f["nombre"], 1.0), 0.05, 1))
+            lin = tf.rec709_a_lineal(np.array(p)[None]) * (0.407 / pared)          # 0,407 = la pared en su sitio (Lab 70)
+            lab = piel.a_lab(np.clip(tf.lineal_a_rec709(np.clip(_balance(lin, Look(temperatura=te, tinte=ti)), 0, 1)), 0, 1))[0]
+            suyo[f["nombre"]] = lab, f["camara"], (f.get("tipo") or tipos.get(f["camara"])) == "persona"
+        todos = [x for x, _, solo in suyo.values() if solo] or [x for x, _, _ in suyo.values()]
+        comun = np.mean(todos, axis=0) if todos else None
+        self.rostros = {}
+        for f in clips:
+            propios = [x for x, c, solo in suyo.values() if solo and c == f["camara"]]
+            es_de_uno = (f.get("tipo") or tipos.get(f["camara"])) == "persona"
+            self.rostros[f["nombre"]] = piel.objetivo(np.median(propios, axis=0) if es_de_uno and propios else comun)
+
+    @classmethod
+    def _medir(cls, clips: list[dict], look: Look, carpeta: Path, tipos: dict, avisar=print) -> "Colorista":
         import json
         from concurrent.futures import ThreadPoolExecutor
 
@@ -117,7 +147,7 @@ class Colorista:
         from ..medios import detectar_entrada, resumen
         cache = carpeta / "color.json"
         firma = sorted(f["nombre"] for f in clips)
-        if cache.exists() and (d := json.loads(cache.read_text()))["firma"] == firma and d.get("version") == VERSION:
+        if cache.exists() and (d := json.loads(cache.read_text())).get("version") == VERSION and set(firma) <= set(d["firma"]):
             return cls(look, carpeta, d)
         cams, series = {}, {}
         for c in sorted({f["camara"] for f in clips}):
@@ -239,14 +269,28 @@ class Colorista:
         v, q = base(g, sat), base(p, sat)
         w = np.clip(np.asarray(n) * self.d.get("paredes", {}).get(f["nombre"], 1.0), 0, 1) ** (1 / tf.GAMMA_PANTALLA)      # la pared, ya medida con los niveles puestos
         w = np.clip(tf.lineal_a_rec709(_balance(tf.rec709_a_lineal(w), blanco)), 0, 1)
-        v, q = piel.brillo(v, q, w), piel.brillo(q, q, w)
-        v = np.clip(piel.limpiar_grises(piel.apagar_verdes(piel.tono(v, q))), 0, 1)
+        L, croma, hacia = getattr(self, "rostros", {}).get(f["nombre"]) or piel.objetivo(None)
+        v, q = piel.brillo(v, q, w, L), piel.brillo(q, q, w, L)
+        v = np.clip(piel.limpiar_grises(piel.apagar_verdes(piel.tono(v, q, croma, hacia))), 0, 1)
         l = self.look
         v = np.clip(tf.lineal_a_rec709(_balance(tf.rec709_a_lineal(v), l)), 0, 1)
         return aplicar_look(v, l)
 
+    def esperado(self, clips: list[dict]) -> dict:
+        """{cámara: Lab del rostro que debe salir} para el control final."""
+        out = {}
+        for f in clips:
+            L, c, h = self.rostros[f["nombre"]]
+            out.setdefault(f["camara"], []).append([L, c * np.cos(np.radians(h)), c * np.sin(np.radians(h))])
+        return {c: np.mean(v, axis=0) for c, v in out.items()}
+
     def neutro_en(self, f: dict, t: float) -> np.ndarray | None:
         s = self.d["series"].get(f["nombre"])
+        if not s:                         # toma de apoyo: se mide ella misma, una vez
+            if f["camara"] < 0 or self.d["camaras"][str(f["camara"])]["entrada"] != "rec709":
+                return None
+            ns = [x for q in (_cuadro(Path(f["archivo"]), k * f["duracion"]) for k in (.2, .5, .8)) if q is not None and (x := neutro(q)) is not None]
+            s = self.d["series"][f["nombre"]] = {"t": [0.0], "n": [np.median(ns, axis=0).tolist()]} if len(ns) > 1 else None
         if not s:
             return None
         return np.array([np.interp(t, s["t"], np.array(s["n"])[:, i]) for i in range(3)])

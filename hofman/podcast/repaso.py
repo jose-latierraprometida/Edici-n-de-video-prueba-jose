@@ -10,6 +10,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from ..color.proceso import linea_concat
+
 ANTES, DESPUES, LARGO_MAX = 4.0, 3.0, 22.0
 LETRA = ["/System/Library/Fonts/Helvetica.ttc", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
 
@@ -56,7 +58,7 @@ def video(trabajo: Path, salida: Path) -> Path | None:
                         "-map", "[o]", "-map", "0:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "25", "-pix_fmt", "yuv420p",
                         "-c:a", "aac", "-b:a", "96k", "-ar", "48000", str(out)], check=True)
         partes.append(out)
-    (tmp / "lista.txt").write_text("".join(f"file '{p.resolve()}'\n" for p in partes))
+    (tmp / "lista.txt").write_text("".join(linea_concat(p) for p in partes))
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(tmp / "lista.txt"), "-c", "copy",
                     "-movflags", "+faststart", str(salida)], check=True)
     return salida

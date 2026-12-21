@@ -90,8 +90,9 @@ def duraciones(video: Path) -> tuple[float, float]:
     return f("v:0"), f("a:0")
 
 
-def color(video, planos: list[dict], por_camara: int = 6) -> dict:
-    """El mismo rostro en todas las cámaras: mide la piel en el video YA terminado."""
+def color(video, planos: list[dict], por_camara: int = 6, esperado: dict | None = None) -> dict:
+    """Cada rostro, el suyo en todas las cámaras: mide la piel en el video YA terminado.
+    `esperado` {cámara: Lab}: a dónde iba cada una; dos personas distintas pueden ser distintas."""
     from ..color import piel
     from . import vista
     ts = {}
@@ -106,10 +107,10 @@ def color(video, planos: list[dict], por_camara: int = 6) -> dict:
         t = [t[i] for i in np.unique(np.linspace(0, len(t) - 1, por_camara).astype(int))]
         m = [piel.a_lab(x) for im, cs in vista.caras_en(str(video), t, con_imagen=True) for k in cs
              if (x := piel.muestra(im / 255.0, k)) is not None]
-        m = [x for x in m if 20 < x[0] < 80]
-        if m:
+        m = [x for x in m if 8 < x[0] < 92]
+        if len(m) >= min(3, len(t)):      # una sola muestra puede ser una olla que parecía cara
             med[c] = np.median(m, axis=0)
-    v = list(med.values())
+    v = [x - np.asarray((esperado or {}).get(c, 0.0)) for c, x in med.items()]
     brillo = max((abs(a[0] - b[0]) for a in v for b in v), default=0.0)
     tono = max((float(np.hypot(*(a[1:] - b[1:]))) for a in v for b in v), default=0.0)
     return {"caras": {str(c + 1): [round(float(z), 1) for z in x] for c, x in med.items()},

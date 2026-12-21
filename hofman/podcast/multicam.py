@@ -25,6 +25,8 @@ CAMBIO_MIN = 1.2
 PLANO_MIN = 2.5
 ADELANTO = 0.15
 DOMINA = 1.4               # cuánto más se tiene que mover una boca que la otra
+QUIETA = 0.45              # por debajo de esta parte de HABLA la boca se ve quieta
+MISMA_PERSONA = 0.6        # dos bocas que se mueven así de parecido mientras hay voz son la misma, desde otro ángulo
 HABLA = 0.035              # movimiento de boca típico de alguien hablando (apertura alto/ancho)
 # Monólogos largos: un plano corto de quien escucha, entre REACCION_CADA y REACCION_MAX s después del
 # último corte, en el momento en que esa persona más gesticula (nunca a intervalos fijos).
@@ -55,9 +57,45 @@ def _alinear(x: np.ndarray, desfase: float, n: int) -> np.ndarray:
     return out
 
 
+def personas_de(movs: list[np.ndarray], voz: np.ndarray) -> list[list[int]]:
+    """Cámaras agrupadas por persona: [[0, 2], [1]] = la 0 y la 2 ven a la misma. Quien conversa se turna (las bocas
+    van al revés); la misma boca desde dos ángulos se abre y se cierra a la vez."""
+    grupos: list[list[int]] = []
+    k = np.ones(5) / 5
+
+    def igual(a, b):
+        x, y = np.asarray(movs[a], float), np.asarray(movs[b], float)
+        m = min(len(x), len(y), len(voz))
+        ok = np.isfinite(x[:m]) & np.isfinite(y[:m]) & np.asarray(voz[:m], bool)
+        if ok.sum() * PASO < 30:          # con menos de medio minuto no se puede saber
+            return False
+        x, y = (np.convolve(np.nan_to_num(z[:m]), k, "same")[ok] for z in (x, y))
+        return bool(min(x.std(), y.std()) > 1e-6 and np.corrcoef(x, y)[0, 1] > MISMA_PERSONA)
+
+    for c in range(len(movs)):
+        g = next((g for g in grupos if all(igual(c, o) for o in g)), None)
+        g.append(c) if g else grupos.append([c])
+    return grupos
+
+
+def boca_quieta(mov: np.ndarray, voz: np.ndarray) -> np.ndarray:
+    """Donde se oye voz pero esta persona, con la cara a la vista, no mueve la boca: habla alguien más."""
+    m = np.asarray(mov, float)
+    q = np.asarray(voz, bool) & np.isfinite(m) & (np.nan_to_num(m, nan=9) < QUIETA * HABLA)
+    return np.convolve(q.astype(float), np.ones(9) / 9, "same") > 0.6
+
+
 def hablantes(movs: list[np.ndarray], voz: np.ndarray) -> np.ndarray:
-    """Índice de cámara de quien habla en cada paso; -1 = silencio o dudoso."""
+    """Índice de cámara de quien habla en cada paso; -1 = silencio o dudoso. Si dos cámaras ven a la misma
+    persona, sale el índice de la primera. Con una sola persona en cámara: 0, o -1 si habla alguien más."""
     n = len(voz)
+    if len(movs) == 1:
+        return np.where(np.asarray(voz, bool) & ~boca_quieta(movs[0], voz), 0, -1)
+    grupos = personas_de(movs, voz)
+    if len(grupos) < len(movs):
+        juntos = [np.fmax.reduce([movs[c] for c in g]) for g in grupos]
+        q = hablantes(juntos, voz)
+        return np.where(q >= 0, np.array([g[0] for g in grupos])[np.maximum(q, 0)], -1)
     # Sin normalizar por cámara: la apertura ya está medida en proporción al ancho de la boca,
     # así que es comparable entre personas. Normalizar por cámara inflaba los gestos pequeños
     # de quien escucha (sonrisas, asentir) hasta parecer habla.
@@ -118,7 +156,9 @@ def planos(quien: np.ndarray, reacciones: bool = False, movs: list | None = None
         fin = cortes[i + 1][0] if i + 1 < len(cortes) else dur
         out.append({"cam": cam, "inicio": round(ini, 2), "fin": round(fin, 2)})
     if reacciones:
-        out = _con_reacciones(out, len(set(c for _, c in cortes)) or 1, movs)
+        hablan = {c for _, c in cortes}
+        # cuentan todas las personas con cámara, no solo las que hablaron
+        out = _con_reacciones(out, max(len(movs or []), max(hablan) + 1) if len(hablan) > 1 else 1, movs)
     return out
 
 
@@ -136,12 +176,24 @@ def _momento(mov, a: float, b: float) -> float | None:
     return mejor
 
 
+def _quien_escucha(p: dict, ncams: int, movs: list | None) -> int:
+    """Entre varios que escuchan, el que más gesticula durante este plano."""
+    otras = [(p["cam"] + k) % ncams for k in range(1, ncams)]
+    if movs is None:
+        return otras[0]
+
+    def gesto(c):
+        x = np.asarray(movs[c], float)[int(p["inicio"] / PASO): int(p["fin"] / PASO)]
+        return float(x[np.isfinite(x)].mean()) if np.isfinite(x).any() else -1.0
+    return max(otras, key=gesto)
+
+
 def _con_reacciones(pl: list[dict], ncams: int, movs: list | None = None) -> list[dict]:
     if ncams < 2:
         return pl
     out = []
     for p in pl:
-        otra = 1 - p["cam"] if ncams == 2 else (p["cam"] + 1) % ncams
+        otra = 1 - p["cam"] if ncams == 2 else _quien_escucha(p, ncams, movs)
         mov = movs[otra] if movs is not None else None
         t = busca = p["inicio"]
         while True:
@@ -247,7 +299,8 @@ def renderizar(datos: dict, pl: list[dict], salida: Path, desde: float = 0.0, ha
     with ThreadPoolExecutor(3) as ex:
         partes = list(ex.map(uno, enumerate(sel)))
     lista = tmp / "lista.txt"
-    lista.write_text("".join(f"file '{p.resolve()}'\n" for p in partes))
+    from ..color.proceso import linea_concat
+    lista.write_text("".join(linea_concat(p) for p in partes))
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lista),
          "-ss", f"{desde:.3f}", "-t", f"{hasta - desde:.3f}", "-i", datos["audio"],
