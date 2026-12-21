@@ -47,6 +47,7 @@ Reglas de edición de Jose: ver `CLAUDE.md` (ORGÁNICO y CINEMATOGRÁFICO).
 - Episodio 2 completo armado desde la carpeta, con tráiler, entrada y paso a la cocina en Remotion.
 - Auditoría de podcast y reels: más de 25 fallas corregidas.
 - Biblioteca de tomas buscable, la canción entra por su mejor parte, mejor toma, .srt, capítulos.
+- Animaciones que caen en la palabra (9 tipos) y reels del podcast ya subtitulados. Falta estrenarlas con foto, celular y gráfico en un video real.
 - Conocido y sin resolver: videos a 25 cuadros pueden verse con un leve tirón al pasar a 24; grabadora de sonido externa
   todavía no se usa; dos cámaras iguales en una misma carpeta con relojes muy distintos se toman como una.
   `luts/generados/` pesa cerca de 900 MB, casi todo viejo: borrar solo si Jose dice que sí.
