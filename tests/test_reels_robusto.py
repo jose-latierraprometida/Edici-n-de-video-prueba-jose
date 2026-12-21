@@ -246,10 +246,10 @@ def test_transcripcion_de_otro_video_no_se_reutiliza(tmp_path, clip, otro, monke
     shutil.copy(clip, copia)
     tr.cargar_o_transcribir(copia, tmp_path)  # el mismo contenido con otro nombre: vale
     assert pedidos == [{}]
-    tr.cargar_o_transcribir(clip, tmp_path, contexto="Aleja")
+    tr.cargar_o_transcribir(clip, tmp_path, contexto="Ana")
     tr.cargar_o_transcribir(clip, tmp_path)   # sin pedir nada, vale la que hay
-    tr.cargar_o_transcribir(clip, tmp_path, contexto="Aleja", idioma="es")
-    assert pedidos == [{}, {"contexto": "Aleja"}]
+    tr.cargar_o_transcribir(clip, tmp_path, contexto="Ana", idioma="es")
+    assert pedidos == [{}, {"contexto": "Ana"}]
     tr.cargar_o_transcribir(otro, tmp_path)
     assert len(pedidos) == 3 and (tmp_path / "transcripcion_anterior.json").exists()
     # una de antes, sin huella: vale si cabe en el video
@@ -257,7 +257,7 @@ def test_transcripcion_de_otro_video_no_se_reutiliza(tmp_path, clip, otro, monke
     ruta.write_text(json.dumps({"palabras": frase("hola", 1)}))
     assert tr.cargar_o_transcribir(otro, tmp_path)["palabras"][0]["texto"] == "hola" and len(pedidos) == 3
     # el podcast siempre pasa contexto: no por eso se vuelve a transcribir lo viejo
-    assert tr.cargar_o_transcribir(otro, tmp_path, contexto="Susi")["palabras"][0]["texto"] == "hola"
+    assert tr.cargar_o_transcribir(otro, tmp_path, contexto="Luz")["palabras"][0]["texto"] == "hola"
     assert len(pedidos) == 3
     ruta.write_text(json.dumps({"palabras": frase("hola", 60)}))
     tr.cargar_o_transcribir(otro, tmp_path)

@@ -10,8 +10,10 @@ convierte decenas de dudas en unos pocos puntos marcados.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -28,7 +30,30 @@ PUNTOS_MAX = 8
 
 
 def _guardar(p: Path, x):
-    p.write_text(json.dumps(x, ensure_ascii=False, indent=1), encoding="utf-8")
+    """Primero a un lado y luego a su sitio: si la Mac se apaga a mitad, el archivo anterior sigue entero."""
+    t = p.with_name(f".{os.getpid()}_{p.name}")
+    t.write_text(json.dumps(x, ensure_ascii=False, indent=1), encoding="utf-8")
+    t.replace(p)
+
+
+@contextmanager
+def ocupado(trabajo: Path):
+    """Una sola corrida a la vez por carpeta de trabajo (dos a la vez se dañan los archivos entre sí)."""
+    import fcntl
+    trabajo.mkdir(parents=True, exist_ok=True)
+    with open(trabajo / ".ocupado", "w") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise SystemExit(f"Ya hay otra corrida de Hofman trabajando en {trabajo}. Espera a que termine.") from None
+        yield
+
+
+def espacio(carpeta: Path, minutos: float, por_minuto: float = 0.35) -> str | None:
+    """Aviso si el disco no alcanza (GB por minuto de video terminado, contando los planos)."""
+    import shutil
+    libre, falta = shutil.disk_usage(carpeta).free / 1e9, minutos * por_minuto + 5
+    return f"Quedan {libre:.0f} GB libres y este video puede necesitar {falta:.0f} GB." if libre < falta else None
 
 
 def _leer(p: Path, x=None):
@@ -515,11 +540,13 @@ def armar(trabajo: Path, salida: Path, look, solo: list[int] | None = None, alto
                           "pregunta": z["pregunta"], "motivo": z["motivo"], "texto": z["texto"][:240], "bloque": z["bloque"],
                           "id": z.get("id"), "inicio": z["inicio"], "fin": z["fin"]} for k, z in enumerate(puntos, 1)]
     resumen["sin_marcar"] = len(dudas) - len(puntos)
-    _guardar(trabajo / "resumen.json", resumen)
-    _guardar(trabajo / "transcripcion.json", {"palabras": [{k: v for k, v in w.items()} for w in esperadas],
+    guarda = trabajo if completo else trabajo / "ensayo"       # un ensayo no toca los datos del episodio completo
+    guarda.mkdir(exist_ok=True)
+    _guardar(guarda / "resumen.json", resumen)
+    _guardar(guarda / "transcripcion.json", {"palabras": [{k: v for k, v in w.items()} for w in esperadas],
              "frases": [{"texto": f["texto"], "inicio": f["inicio"], "fin": f["fin"]} for f in limpieza.frases_de(esperadas)]})
-    _guardar(trabajo / "hablantes.json", {"quien": quien[int(a0 / PASO): int(b0 / PASO)]})
-    _guardar(trabajo / "planos.json", [{k: v for k, v in p.items() if k not in ("clip", "luts")} | {"archivo": p["clip"]["nombre"]}
+    _guardar(guarda / "hablantes.json", {"quien": quien[int(a0 / PASO): int(b0 / PASO)]})
+    _guardar(guarda / "planos.json", [{k: v for k, v in p.items() if k not in ("clip", "luts")} | {"archivo": p["clip"]["nombre"]}
              | ({"clip": p["clip"]} if p.get("inserto") else {}) for p in planos])
     return resumen
 

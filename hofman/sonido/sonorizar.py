@@ -25,17 +25,40 @@ def _duracion(video: Path) -> float:
     return float(r.stdout.strip())
 
 
-def _pista_a_medida(pista: Path, duracion: float, salida: Path, desde: float = 0.0) -> Path:
-    fin = 2.5
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", str(desde), "-t", f"{duracion:.3f}", "-i", str(pista),
-                    "-af", f"aformat=channel_layouts=stereo,aresample={SR},afade=t=in:d=0.4,"
-                    f"afade=t=out:st={max(duracion - fin, 0):.3f}:d={fin},loudnorm=I=-20:TP=-4",
-                    str(salida)], check=True)
+def _en_vueltas(x: np.ndarray, unos: list[float], dur: float) -> np.ndarray:
+    """Una canción más corta que el video da la vuelta justo en un «uno», con un cruce corto: no se oye la costura."""
+    n, c = int(round(dur * SR)), int(0.03 * SR)
+    if len(unos) > 3:
+        x, k = x[max(int(unos[0] * SR) - c, 0):], int((unos[-1] - unos[0]) * SR)
+    else:
+        k = len(x) - c
+    out = np.zeros((n + len(x), 2), np.float32)
+    v = x[: k + c].copy()
+    v[:c] *= np.linspace(0, 1, c)[:, None]
+    v[-c:] *= np.linspace(1, 0, c)[:, None]
+    for t in range(0, n, k):
+        out[t:t + len(v)] += v
+    return out[:n]
+
+
+def _pista_a_medida(cancion: Path, duracion: float, salida: Path, desde: float | None = None) -> Path:
+    """Sin `desde`, Hofman escoge: entra en un primer tiempo de la parte más fuerte y cierra con la música."""
+    from . import pista
+    from ..podcast.voz import leer_audio
+    x = pista.preparar(cancion, duracion, desde=desde)
+    if len(x) < duracion * SR - SR * 0.1:                      # no alcanza
+        y = leer_audio(str(cancion), SR)
+        x = _en_vueltas(np.repeat(y, 2, 1) if y.shape[1] == 1 else y[:, :2], pista.analizar(cancion)["unos"], duracion)
+    m = int(min(2.5, duracion / 3) * SR)
+    x = x.copy()
+    x[-m:] *= np.linspace(1, 0, m)[:, None] ** 1.5
+    cruda = mu.guardar_wav(x, salida.with_name(salida.stem + "_cruda.wav"))
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(cruda), "-af", "loudnorm=I=-20:TP=-4", "-ar", str(SR), str(salida)], check=True)
     return salida
 
 
 def sonorizar(video: Path, carpeta: Path, plan: dict, modo: str, salida: Path,
-              pista: Path | None = None, pista_desde: float = 0.0, estilo_musica: str = "emotiva",
+              pista: Path | None = None, pista_desde: float | None = None, estilo_musica: str = "emotiva",
               efectos: bool = False, nivel_musica: float = -20) -> Path:
     if modo not in MODOS:
         raise SystemExit(f"Modo de música desconocido: {modo}. Opciones: {', '.join(MODOS)}")

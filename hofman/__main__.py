@@ -289,12 +289,12 @@ def _revisar_musica(a, dur: float):
             r = {"audio": []}
         if not r["audio"]:
             raise SystemExit(f"{a.pista} no es un archivo de sonido que se pueda leer.")
-        queda = r["duracion_s"] - a.pista_desde
+        queda = r["duracion_s"] - (a.pista_desde or 0)
         if queda <= 1:
-            raise SystemExit(f"--pista-desde {a.pista_desde:g} cae al final de la canción ({r['duracion_s']:.0f} s).")
+            raise SystemExit(f"--pista-desde {a.pista_desde or 0:g} cae al final de la canción ({r['duracion_s']:.0f} s).")
         if queda < dur - 0.5:
             print(f"Control: la canción dura {queda:.0f} s desde ese punto y el reel {dur:.0f} s: "
-                  "se acabará antes. Usa una más larga o empieza antes con --pista-desde.")
+                  "Hofman la repetirá empatando en un compás.")
 
 
 def cmd_reel_render(a):
@@ -597,15 +597,18 @@ def cmd_episodio(a):
         for i in episodio.preparar(Path(a.carpeta) if a.carpeta else None, T, a.bloques, nombres, a.contexto):
             print(f"Leer completo: {T}/bloque_{i}/lectura.txt  →  decidir en {T}/decisiones.json")
     elif a.paso == "armar":
-        sal = Path(a.o or T / "episodio.mp4")
+        ensayo = a.desde is not None or a.hasta is not None      # un ensayo nunca pisa la versión completa
+        sal = Path(a.o or T / (f"ensayo_{int(a.desde or 0)}.mp4" if ensayo else "episodio.mp4"))
         nombre = a.look or (pr.look_por_defecto if a.proyecto else "podcast")
-        r = episodio.armar(T, sal, cargar_look(nombre, a), a.bloques, a.alto, a.desde, a.hasta, not a.sin_escuchar,
-                           pr.marca, str(pr.carpeta / "fuentes") if pr.carpeta else "")
+        with episodio.ocupado(T):
+            r = episodio.armar(T, sal, cargar_look(nombre, a), a.bloques, a.alto, a.desde, a.hasta, not a.sin_escuchar,
+                               pr.marca, str(pr.carpeta / "fuentes") if pr.carpeta else "")
+        D = T / "ensayo" if ensayo or a.bloques else T
         print(episodio.informe(r))
-        mm = calor.mapa(sal, T, 8, None, a.titulo or "Episodio")
+        mm = calor.mapa(sal, D, 8, None, a.titulo or "Episodio")
         for i, m in enumerate(mm["momentos"], 1):
             print(f"  reel {i}. {calor._hms(m['inicio'])}–{calor._hms(m['fin'])}  {m['texto'][:80]}…")
-        v = repaso.video(T, sal.with_name(sal.stem + "_repaso.mp4"))
+        v = repaso.video(D, sal.with_name(sal.stem + "_repaso.mp4"))
         print(sal, v or "(sin puntos para revisar)")
         if r["errores"]:
             raise SystemExit("NO ENTREGAR: el control encontró errores.")
@@ -615,6 +618,10 @@ def cmd_episodio(a):
     elif a.paso == "reel":
         print(episodio.reel(T, a.desde, a.hasta, Path(a.o or T / f"reel_{int(a.desde)}.mp4"),
                             cargar_look(a.look or "podcast", a)))
+    elif a.paso == "entrega":
+        from .podcast import entrega
+        for p in entrega.preparar(T, Path(a.o or T / "entrega"), a.titulo or "episodio"):
+            print(p)
     elif a.paso == "animar":
         from .podcast import trailer
         guion = json.loads((T / "piezas.json").read_text(encoding="utf-8"))
@@ -632,6 +639,8 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="hofman", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--proyecto", help="carpeta en proyectos/ (marca y looks)")
     sub = p.add_subparsers(dest="cmd", required=True)
+    from . import cli_tomas
+    cli_tomas.registrar(sub)
     s = sub.add_parser("proyectos"); s.set_defaults(f=cmd_proyectos)
 
     s = sub.add_parser("info"); s.add_argument("video"); s.set_defaults(f=cmd_info)
@@ -675,7 +684,7 @@ def main(argv=None):
     s.add_argument("--alto", type=int, default=1080)
     s.set_defaults(f=cmd_podcast, exposicion=None, temperatura=None, tinte=None)
     s = sub.add_parser("episodio", help="podcast completo desde una carpeta con varias cámaras")
-    s.add_argument("paso", choices=["leer", "preparar", "armar", "responder", "reel", "animar"])
+    s.add_argument("paso", choices=["leer", "preparar", "armar", "responder", "reel", "animar", "entrega"])
     s.add_argument("respuestas", nargs="*", help="responder: 1=si 2=no · animar: trailer entrada paso (guion en T/piezas.json)")
     s.add_argument("--carpeta", help="carpeta con todos los videos"); s.add_argument("--trabajo", required=True)
     s.add_argument("--bloques", type=int, nargs="+"); s.add_argument("--nombres", help="1=Susi,2=Nati (número de cámara)")
@@ -715,7 +724,7 @@ def main(argv=None):
     s.add_argument("--musica", choices=["hofman", "pista", "instagram", "voz"],
                    help="sonido final: música de Hofman, una pista con licencia, sin música (para Instagram) o solo voz")
     s.add_argument("--pista", help="canción con licencia para --musica pista")
-    s.add_argument("--pista-desde", type=float, default=0.0, help="segundo de la canción donde empezar")
+    s.add_argument("--pista-desde", type=float, help="segundo de la canción donde empezar (si no lo dices, Hofman escoge la mejor parte)")
     s.add_argument("--tono", default="emotiva", help="carácter de la música de Hofman: emotiva, esperanza, intima")
     s.add_argument("--efectos", action="store_true",
                    help="agregar efectos sintéticos (golpe al inicio, brillo en acentos); apagados por defecto")
