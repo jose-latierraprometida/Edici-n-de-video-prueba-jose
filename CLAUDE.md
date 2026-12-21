@@ -36,3 +36,11 @@ Hofman tiene dos palabras mayores: **ORGÁNICO y CINEMATOGRÁFICO**.
 
 ## Pruebas
 `pytest -q` (genera clips sintéticos en Apple Log con ffmpeg).
+
+## Podcast completo desde una carpeta (`python -m hofman episodio`)
+1. `leer --carpeta X --trabajo T` ordena cámaras y bloques. 2. `preparar` deja `T/bloque_N/lectura.txt`.
+3. **Claude lee `lectura.txt` COMPLETO** y escribe `T/decisiones.json` (por bloque: leido, quitar, aceptar, dejar,
+   preguntar, capitulos; global: nombres, roles, orden, intro, cierre). La detección automática no ve todo.
+   A Jose solo le llegan MUY POCOS puntos marcados (máximo 8), y solo los que son de verdad suyos.
+4. `armar` monta, controla y saca el video de repaso; con errores no se entrega. `--desde/--hasta` para ensayos cortos.
+5. `responder 1=si 2=no` aplica lo que diga Jose; volver a `armar`. 6. `reel --desde --hasta` saca un vertical.

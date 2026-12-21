@@ -49,3 +49,9 @@ Reglas de edición de Jose: ver `CLAUDE.md` (ORGÁNICO y CINEMATOGRÁFICO).
 - Cortes orgánicos y control antes de entregar (`hofman/reels/control.py`).
 - Sin desenfoque de fondo ni efectos de sonido por defecto.
 - Títulos detrás de la persona (`detras.txt`, `hofman/reels/detras.py`).
+
+## Podcast desde una carpeta (20 dic 2026)
+- Modelo construido y ensayado con 3 cámaras simuladas y con 90 s de un bloque real de 33 min.
+- Falta: revisar a ojo el reel vertical de prueba; estrenar con el episodio 2 cuando estén los videos de iPhone.
+- El ensayo con Aleja usaba enlaces temporales: tras reiniciar el Mac hay que volver a leer la carpeta.
+- LUT oficial de DJI en `luts/oficiales/` para color exacto (por ahora se recupera midiendo la imagen).
