@@ -462,7 +462,7 @@ def cmd_podcast(a):
     for c in d["camaras"][1:]:
         aviso = f"  ⚠ {c['aviso']}" if c.get("aviso") else ""
         print(f"{Path(c['archivo']).name}: desfase {c['desfase_s']:+.2f} s, confianza {c['confianza']}{aviso}")
-    pl = multicam.planos(np.array(d["quien"]), reacciones=a.reacciones)
+    pl = multicam.planos(np.array(d["quien"]), reacciones=not a.sin_reacciones, movs=d["movs"])
     (carpeta / "planos.json").write_text(json.dumps(pl))
     print(f"{len(pl)} planos")
     with pasos("transcripción"):
@@ -476,8 +476,19 @@ def cmd_podcast(a):
     print(carpeta / "mapa_calor.png")
     if a.render:
         sal = carpeta / f"{camaras[0].stem}_podcast.mp4"
+        luts = None
+        if a.look != "ninguno":
+            from .podcast.igualar import igualar
+            with pasos("igualar cámaras y color"):
+                look, datos = cargar_look(a.look, a), [resumen(c) for c in camaras]
+                if all(detectar_entrada(i)[0] == "rec709" for i in datos):
+                    looks = igualar(camaras, look)
+                else:
+                    print("  ⚠ hay cámaras en Log/HLG: se aplica el look sin igualar entre cámaras")
+                    looks = [look] * len(camaras)
+                luts = [luts_para(i, "auto", l)[-1] for i, l in zip(datos, looks)]
         with pasos("render"):
-            multicam.renderizar(d, pl, sal, desde=a.desde or 0.0, hasta=a.hasta, alto=a.alto)
+            multicam.renderizar(d, pl, sal, desde=a.desde or 0.0, hasta=a.hasta, alto=a.alto, luts=luts)
         print(sal)
     pasos.informe()
 
@@ -528,11 +539,12 @@ def main(argv=None):
     s.add_argument("--nombres", help="nombres en el orden de las cámaras, separados por coma")
     s.add_argument("--salida"); s.add_argument("--titulo"); s.add_argument("--contexto")
     s.add_argument("--momentos", type=int, default=8)
-    s.add_argument("--reacciones", action="store_true", help="planos cortos de quien escucha en monólogos largos")
+    s.add_argument("--sin-reacciones", action="store_true", help="sin planos cortos de quien escucha en monólogos largos")
+    s.add_argument("--look", default="podcast", help="look de color, con cámaras igualadas («ninguno» = original)")
     s.add_argument("--render", action="store_true", help="armar el video editado")
     s.add_argument("--desde", type=float); s.add_argument("--hasta", type=float)
     s.add_argument("--alto", type=int, default=1080)
-    s.set_defaults(f=cmd_podcast)
+    s.set_defaults(f=cmd_podcast, exposicion=None, temperatura=None, tinte=None)
     es = sub.add_parser("estilo", help="aprender el estilo de un video de referencia").add_subparsers(dest="sub", required=True)
     s = es.add_parser("analizar"); s.add_argument("video"); s.add_argument("--nombre")
     s.add_argument("--carpeta", default="estilos/referentes", help="dónde guardar el perfil")

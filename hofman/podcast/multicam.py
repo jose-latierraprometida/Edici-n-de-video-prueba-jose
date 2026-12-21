@@ -26,8 +26,11 @@ PLANO_MIN = 2.5
 ADELANTO = 0.15
 DOMINA = 1.4               # cuánto más se tiene que mover una boca que la otra
 HABLA = 0.035              # movimiento de boca típico de alguien hablando (apertura alto/ancho)
-REACCION_CADA = 25.0       # monólogos largos: un plano de quien escucha cada tanto (opcional)
-REACCION_DUR = 2.0
+# Monólogos largos: un plano corto de quien escucha, entre REACCION_CADA y REACCION_MAX s después del
+# último corte, en el momento en que esa persona más gesticula (nunca a intervalos fijos).
+REACCION_CADA = 20.0
+REACCION_MAX = 38.0
+REACCION_DUR = 2.4
 
 
 def voz_por_paso(ref: Path, n: int) -> np.ndarray:
@@ -89,7 +92,7 @@ def turnos(quien: np.ndarray) -> list[dict]:
     return out
 
 
-def planos(quien: np.ndarray, reacciones: bool = False) -> list[dict]:
+def planos(quien: np.ndarray, reacciones: bool = False, movs: list | None = None) -> list[dict]:
     """Lista de planos {cam, inicio, fin} en tiempo de referencia."""
     tur = [t for t in turnos(quien) if t["cam"] >= 0]
     dur = len(quien) * PASO
@@ -115,27 +118,47 @@ def planos(quien: np.ndarray, reacciones: bool = False) -> list[dict]:
         fin = cortes[i + 1][0] if i + 1 < len(cortes) else dur
         out.append({"cam": cam, "inicio": round(ini, 2), "fin": round(fin, 2)})
     if reacciones:
-        out = _con_reacciones(out, len(set(c for _, c in cortes)) or 1)
+        out = _con_reacciones(out, len(set(c for _, c in cortes)) or 1, movs)
     return out
 
 
-def _con_reacciones(pl: list[dict], ncams: int) -> list[dict]:
+def _momento(mov, a: float, b: float) -> float | None:
+    """Inicio de la reacción en [a, b]: donde más gesticula quien escucha y se le ve la cara siempre."""
+    if mov is None:
+        return (a + b) / 2
+    x = np.asarray(mov, dtype=float)
+    k = int(round(REACCION_DUR / PASO))
+    mejor, puntos = None, -1.0
+    for i in range(int(round(a / PASO)), int(round(b / PASO)) + 1):
+        v = x[i: i + k]
+        if len(v) == k and not np.isnan(v).any() and v.mean() > puntos:
+            mejor, puntos = i * PASO, v.mean()
+    return mejor
+
+
+def _con_reacciones(pl: list[dict], ncams: int, movs: list | None = None) -> list[dict]:
     if ncams < 2:
         return pl
     out = []
     for p in pl:
-        largo = p["fin"] - p["inicio"]
-        if largo < REACCION_CADA + 2 * PLANO_MIN:
-            out.append(p)
-            continue
         otra = 1 - p["cam"] if ncams == 2 else (p["cam"] + 1) % ncams
-        t = p["inicio"]
-        while p["fin"] - t > REACCION_CADA + PLANO_MIN:
-            r = t + REACCION_CADA
-            out.append({"cam": p["cam"], "inicio": round(t, 2), "fin": round(r, 2)})
-            out.append({"cam": otra, "inicio": round(r, 2), "fin": round(r + REACCION_DUR, 2),
-                        "reaccion": True})
-            t = r + REACCION_DUR
+        mov = movs[otra] if movs is not None else None
+        t = busca = p["inicio"]
+        while True:
+            a = busca + REACCION_CADA
+            b = min(busca + REACCION_MAX, p["fin"] - REACCION_DUR - PLANO_MIN)
+            if b < a:
+                break
+            r = _momento(mov, a, b)
+            if r is None:          # en este rato no se le ve la cara: se sigue buscando más adelante
+                busca = b - REACCION_CADA + PASO
+                if b >= p["fin"] - REACCION_DUR - PLANO_MIN:
+                    break
+                continue
+            r = round(r, 2)
+            out.append({"cam": p["cam"], "inicio": round(t, 2), "fin": r})
+            t = busca = round(r + REACCION_DUR, 2)
+            out.append({"cam": otra, "inicio": r, "fin": t, "reaccion": True})
         out.append({"cam": p["cam"], "inicio": round(t, 2), "fin": p["fin"]})
     return out
 
@@ -163,7 +186,8 @@ def analizar(camaras: list[Path], carpeta: Path, ref_audio: Path | None = None) 
     movs = [_alinear(m, 0, n) for m in movs]
     voz = voz_por_paso(ref_audio, n)
     quien = hablantes(movs, voz)
-    datos = {"camaras": sinc, "paso_s": PASO, "quien": quien.tolist(), "audio": str(ref_audio)}
+    datos = {"camaras": sinc, "paso_s": PASO, "quien": quien.tolist(), "audio": str(ref_audio),
+             "movs": [[None if np.isnan(x) else round(float(x), 4) for x in m] for m in movs]}
     (carpeta / "hablantes.json").write_text(json.dumps(datos, ensure_ascii=False))
     return datos
 
@@ -175,9 +199,10 @@ def _duracion(v: Path) -> float:
 
 
 def renderizar(datos: dict, pl: list[dict], salida: Path, desde: float = 0.0, hasta: float | None = None,
-               alto: int = 1080, lufs: float = -14.0) -> Path:
+               alto: int = 1080, lufs: float = -14.0, luts: list[Path] | None = None) -> Path:
     """Arma el video: cada plano se codifica aparte (mismo formato) y se unen sin recodificar;
-    el audio es una sola pista continua de la referencia, nivelada a `lufs`."""
+    el audio es una sola pista continua de la referencia, nivelada a `lufs`.
+    `luts`: un LUT por cámara (igualación + look); sin LUTs queda el color original."""
     salida = Path(salida)
     tmp = salida.with_suffix("")
     tmp = tmp.parent / (tmp.name + "_planos")
@@ -193,6 +218,18 @@ def renderizar(datos: dict, pl: list[dict], salida: Path, desde: float = 0.0, ha
         if fb > fa:
             sel.append((p["cam"], desde + fa / fps, fb - fa))
 
+    if luts:
+        from ..color.proceso import _salida_yuv, cadena_color
+        from ..medios import resumen
+        mv = [resumen(Path(c["archivo"]))["video"] for c in cams]
+        filtros = [f"scale=-2:{alto}:flags=lanczos,fps=30000/1001,"
+                   f"{cadena_color([l], v.get('matriz'), v.get('rango'))},{_salida_yuv()}"
+                   for l, v in zip(luts, mv)]
+        perfil = ["-profile:v", "main10"]     # 10 bits: paredes lisas sin franjas
+    else:
+        filtros = [f"scale=-2:{alto}:flags=lanczos,fps=30000/1001,format=yuv420p"] * len(cams)
+        perfil = []
+
     def uno(i_p):
         i, (cam, a, cuadros) = i_p
         c = cams[cam]
@@ -201,8 +238,8 @@ def renderizar(datos: dict, pl: list[dict], salida: Path, desde: float = 0.0, ha
         subprocess.run(
             ["ffmpeg", "-v", "error", "-y", "-ss", f"{t_cam:.3f}", "-i", c["archivo"],
              "-frames:v", str(cuadros),
-             "-an", "-vf", f"scale=-2:{alto}:flags=lanczos,fps=30000/1001,format=yuv420p",
-             "-c:v", "hevc_videotoolbox", "-q:v", "62", "-tag:v", "hvc1",
+             "-an", "-vf", filtros[cam],
+             "-c:v", "hevc_videotoolbox", "-q:v", "62", *perfil, "-tag:v", "hvc1",
              "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", str(out)],
             check=True)
         return out

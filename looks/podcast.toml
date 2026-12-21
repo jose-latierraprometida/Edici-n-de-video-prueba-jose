@@ -1,0 +1,11 @@
+# Podcast: cálido suave, caras claras, blancos limpios. Base ya igualada entre cámaras (podcast/igualar.py).
+exposicion = 0.12
+temperatura = 0.08
+contraste = 0.18
+pivote = 0.36
+saturacion = 0.94
+negros = 0.02
+sombras_color = "#2b3a44"
+sombras_fuerza = 0.08
+altas_color = "#f4cfa8"
+altas_fuerza = 0.06

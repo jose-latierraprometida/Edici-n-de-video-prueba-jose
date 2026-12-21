@@ -37,7 +37,10 @@ Reglas de edición de Jose: ver `CLAUDE.md` (ORGÁNICO y CINEMATOGRÁFICO).
    Sincroniza por audio, sabe quién habla mirando la boca de cada persona en su cámara, arma
    planos sin cortes nerviosos (cambio ≥ 1,2 s de habla, plano ≥ 2,5 s) y dibuja el mapa de calor
    con 8 candidatos de reel en frases completas. Probado con el bloque IMG_1529 + IMG_6505 (14 min).
-   Falta: color/look del podcast, plano general (Osmo) si existe, sacar el reel vertical de un
+   **Color y reacciones (20 dic 2026):** iguala las cámaras por las zonas neutras (`podcast/igualar.py`),
+   aplica `looks/podcast.toml` y sale en 10 bits. En monólogos largos mete planos de 2,4 s de quien
+   escucha, donde más gesticula (activo por defecto; `--sin-reacciones` lo apaga, `--look ninguno` quita el color).
+   Falta: igualar cámaras en Log/HLG, plano general (Osmo) si existe, sacar el reel vertical de un
    momento elegido, y afinar el puntaje (todavía sube algo de charla de producción).
 
 ## Hecho el 17 dic 2026
