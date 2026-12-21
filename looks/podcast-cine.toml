@@ -1,10 +1,10 @@
-# Podcast cine: contraste de película, piel cálida, sombras petróleo y velo suave en ventanas.
-# Va sobre cámaras ya igualadas (podcast/igualar.py). Elegido sobre A Solaz ep. 2.
-exposicion = -0.36
-temperatura = 0.14
-contraste = 0.46
-pivote = 0.32
-saturacion = 0.9
+# Podcast cine: contraste de película, piel cálida pareja, sombras petróleo y velo suave en ventanas.
+# El rostro y la pared ya llegan iguales entre cámaras (color/piel.py); esto es solo el estilo.
+exposicion = -0.20
+temperatura = 0.10
+contraste = 0.42
+pivote = 0.46
+saturacion = 1.02
 negros = 0.015
 blancos = 0.98
 sombras_color = "#1f3d47"
@@ -13,12 +13,12 @@ altas_color = "#f6cd9c"
 altas_fuerza = 0.14
 
 [acabado]
-mist = 0.22
-glow = 0.2
+mist = 0.16
+glow = 0.12
 grano = 0.06
 
 [cine]
 fondo = 0        # nunca se desenfoca el fondo
 verdes = 0.5
-halation = 0.2
+halation = 0.10
 vineta = 0.36

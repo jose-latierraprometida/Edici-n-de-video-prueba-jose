@@ -44,8 +44,8 @@ def caras(im: np.ndarray, det) -> list[tuple[float, float, float]]:
     return [(a / W, b / H, c / W) for a, b, c in buenas]
 
 
-def caras_en(video: str, ts) -> list[list]:
-    """Caras de cada instante pedido."""
+def caras_en(video: str, ts, con_imagen: bool = False) -> list:
+    """Caras de cada instante pedido (con_imagen: pares (imagen, caras))."""
     import urllib.request
 
     from mediapipe.tasks.python import BaseOptions, vision
@@ -57,7 +57,7 @@ def caras_en(video: str, ts) -> list[list]:
     op = vision.FaceDetectorOptions(base_options=BaseOptions(model_asset_path=str(MODELO)),
                                     min_detection_confidence=0.6)
     with vision.FaceDetector.create_from_options(op) as det:
-        return [caras(i, det) for i in ims]
+        return [(i, caras(i, det)) if con_imagen else caras(i, det) for i in ims]
 
 
 def mirar(video: str, dur: float, cuadros: int = CUADROS) -> dict:

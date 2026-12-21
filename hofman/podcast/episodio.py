@@ -207,7 +207,10 @@ def _render_planos(planos, color, vis, tmp: Path, alto: int, hilos: int = 3, anc
         fps_ = f"framerate=fps={CADENCIA}:scene=100," if f["fps"] > 27 else f"fps={CADENCIA}:round=near,"
         aca, cin = "", ""
         if f["camara"] >= 0:                    # intro y cierre ya vienen terminados
-            aca = acabado.filtro(color.look.acabado, ancho, alto)
+            ac = color.look.acabado
+            if vis.get(f["nombre"], {}).get("tipo") == "general":      # las ventanas grandes lavarían el plano
+                ac = ac | {k: ac.get(k, 0) * 0.45 for k in ("mist", "glow")}
+            aca = acabado.filtro(ac, ancho, alto)
             if color.look.cine:
                 cin = ";".join(cine.filtro(color.look.cine, ancho, alto, "[c0]", None, "[c1]"))
         flt = (f"{rec}scale={ancho}:{alto}:flags=lanczos,{fps_}"
@@ -395,6 +398,10 @@ def armar(trabajo: Path, salida: Path, look, solo: list[int] | None = None, alto
     im = control.imagen(salida, dv)
     errores += [f"{control.hms(t)} · imagen en negro ({k:.1f} s)" for t, k in im["negros"]]
     avisos += [f"{control.hms(t)} · imagen quieta más de 1 s" for t in im["congelados"] if ni - a0 <= t < total - nc - a0]
+    col = control.color(salida, [{**p, "sale": p["sale"] - a0} for p in planos])
+    if not col["bien"]:
+        errores.append(f"El color de la cara cambia entre cámaras: {col['brillo']} de brillo y {col['tono']} de tono "
+                       f"(máximo {control.COLOR_BRILLO:.0f} y {control.COLOR_TONO:.0f}).")
     if abs(vol["lufs"] + 14) > 1:
         errores.append(f"Volumen final {vol['lufs']} LUFS (debe ser -14).")
     if vol["pico"] > -0.5:
@@ -412,7 +419,7 @@ def armar(trabajo: Path, salida: Path, look, solo: list[int] | None = None, alto
     resumen = {"video": str(salida), "duracion_s": round(dv, 2), "planos": len(planos), "cortes": len(juntas), "volumen": vol,
                "sincronia": {"revisados": len(sinc), "medibles": len(fiables),
                              "peor_ms": round(max((abs(z["desfase_s"]) for z in fiables), default=0) * 1000, 1)},
-               "por_camara_s": {}, "bloques": hechos, "capitulos": cap, "errores": errores, "avisos": avisos}
+               "por_camara_s": {}, "bloques": hechos, "capitulos": cap, "errores": errores, "avisos": avisos, "color": col}
     for p in planos:
         if p["camara"] < 0:
             continue
@@ -439,6 +446,8 @@ def informe(r: dict) -> str:
          f"volumen {r['volumen']['lufs']} LUFS (picos {r['volumen']['pico']} dB)",
          f"Sincronía: {r['sincronia']['medibles']} de {r['sincronia']['revisados']} planos medidos, el peor a {r['sincronia']['peor_ms']} ms",
          "Tiempo en pantalla: " + " · ".join(f"{k} {control.hms(v)}" for k, v in r["por_camara_s"].items())]
+    if r.get("color"):
+        L.append(f"Color entre cámaras (cara): brillo {r['color']['brillo']} · tono {r['color']['tono']} · {r['color']['caras']}")
     L += ["ERRORES:"] + [f"  ✗ {e}" for e in r["errores"]] if r["errores"] else ["Errores: ninguno"]
     L += [f"  ⚠ {a}" for a in r["avisos"]]
     L += [f"PUNTOS PARA REVISAR ({len(r['puntos'])}):"]

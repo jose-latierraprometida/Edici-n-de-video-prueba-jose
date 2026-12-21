@@ -294,3 +294,39 @@ def test_los_intentos_no_se_comen_el_saludo_bueno():
     m = _mapa(ps, dur)
     ap, _ = li.decidir(li.proponer(ps, m, dur))
     assert t - 0.3 <= li.tramos(ap, dur, ps, m)[0][0] <= t
+
+
+def test_el_rostro_queda_igual_entre_camaras(tmp_path):
+    """Una cámara gris y dos de color distinto: misma cara, misma pared y negros negros al final."""
+    from hofman.color import piel
+    from hofman.color.look import Look
+    from hofman.podcast import igualar as ig
+    caras = {"gris": [.42, .33, .30], "roja": [.60, .39, .31], "clara": [.72, .47, .40]}
+    paredes = {"gris": [.44, .46, .48], "roja": [.62, .58, .54], "clara": [.66, .65, .60]}
+    niv = {"negro": .06, "blanco": .95, "gama": 1.0, "sat": 1.3}
+    cams, series = {}, {}
+    for i, k in enumerate(caras):
+        n = niv if k == "gris" else None
+        cams[str(i)] = {"entrada": "rec709", "niveles": n, "tecnico": None}
+        w = np.array(paredes[k])
+        w = ig.niveles(w, niv) if n else w
+        series[k] = {"t": [0, 100], "n": [(w ** 2.4).tolist()] * 2}
+    col = ig.Colorista(Look(), tmp_path, {"meta": .3, "camaras": cams, "series": series, "pieles": caras})
+    sal = {}
+    for i, k in enumerate(caras):
+        n = np.array(series[k]["n"][0])
+        v = col._con_rostro({"camara": i, "nombre": k}, n, cams[str(i)]["niveles"], np.array([caras[k], paredes[k]]))
+        sal[k] = [piel.a_lab(x) for x in v]
+    c = np.array([v[0] for v in sal.values()])
+    p = np.array([v[1] for v in sal.values()])
+    assert np.ptp(c[:, 0]) < 5 and np.ptp(c[:, 1]) < 5 and np.ptp(c[:, 2]) < 5, c
+    assert np.ptp(p[:, 0]) < 6 and np.abs(p[:, 1:]).max() < 10, p
+
+
+def test_la_curva_nunca_se_devuelve():
+    from hofman.color import piel
+    x = np.linspace(0, 1, 200)
+    g = np.stack([x] * 3, -1)
+    for cara, pared in (([.42, .33, .30], [.6, .6, .6]), ([.8, .6, .5], [.7, .7, .7]), ([.25, .18, .15], [.8, .8, .8])):
+        y = piel.brillo(g, np.array(cara), np.array(pared)) @ piel.LUMA
+        assert (np.diff(y) > -1e-6).all() and y[0] < 0.01 and y[-1] > 0.98

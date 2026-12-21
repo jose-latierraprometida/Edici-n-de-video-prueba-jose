@@ -19,6 +19,9 @@ from .sincronizar import SR_FINO
 
 DESFASE_MAX = 0.045       # s: más que esto ya se nota en los labios
 
+# diferencia máxima entre cámaras en la cara (Lab): más que esto se nota al cortar
+COLOR_BRILLO, COLOR_TONO = 9.0, 8.0
+
 
 def hms(t: float) -> str:
     t = int(t)
@@ -85,3 +88,29 @@ def duraciones(video: Path) -> tuple[float, float]:
     f = lambda s: float(subprocess.run(["ffprobe", "-v", "error", "-select_streams", s, "-show_entries", "stream=duration",
                                         "-of", "csv=p=0", str(video)], capture_output=True, text=True).stdout.split()[0])
     return f("v:0"), f("a:0")
+
+
+def color(video, planos: list[dict], por_camara: int = 6) -> dict:
+    """El mismo rostro en todas las cámaras: mide la piel en el video YA terminado."""
+    from ..color import piel
+    from . import vista
+    ts = {}
+    for p in planos:
+        d = p["cuadros"] / p.get("fps", 24000 / 1001)
+        if p["camara"] >= 0 and d > 1.5:
+            ts.setdefault(p["camara"], []).append(p["sale"] + d * 0.35)
+            if d > 8:
+                ts[p["camara"]].append(p["sale"] + d * 0.75)
+    med = {}
+    for c, t in ts.items():
+        t = [t[i] for i in np.unique(np.linspace(0, len(t) - 1, por_camara).astype(int))]
+        m = [piel.a_lab(x) for im, cs in vista.caras_en(str(video), t, con_imagen=True) for k in cs
+             if (x := piel.muestra(im / 255.0, k)) is not None]
+        m = [x for x in m if 20 < x[0] < 80]
+        if m:
+            med[c] = np.median(m, axis=0)
+    v = list(med.values())
+    brillo = max((abs(a[0] - b[0]) for a in v for b in v), default=0.0)
+    tono = max((float(np.hypot(*(a[1:] - b[1:]))) for a in v for b in v), default=0.0)
+    return {"caras": {str(c + 1): [round(float(z), 1) for z in x] for c, x in med.items()},
+            "brillo": round(float(brillo), 1), "tono": round(tono, 1), "bien": bool(brillo <= COLOR_BRILLO and tono <= COLOR_TONO)}
