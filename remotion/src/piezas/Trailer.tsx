@@ -10,8 +10,6 @@ type Escena = {
 };
 export type PropsTrailer = PropsMarca & { escenas: Escena[] };
 
-const GRADO = "contrast(1.13) brightness(0.86) saturate(0.96)";
-
 const Carta: React.FC<{ e: Escena; familia: string; c: typeof COLORES }> = ({ e, familia, c }) => {
   const f = useCurrentFrame();
   const n = e.cuadros;
@@ -64,13 +62,13 @@ export const Trailer: React.FC<PropsTrailer> = (p) => {
         <Sequence key={i} from={e.desde} durationInFrames={e.cuadros} premountFor={12}>
           {e.tipo === "carta" ? <Carta e={e} familia={p.familia} c={c} /> : e.tipo === "toma" ? (
             <AbsoluteFill>
-              <Toma video={e.video!} dur={e.cuadros} zoom={e.zoom} flash={e.flash} sacudida={e.sacudida} filtro={GRADO} />
+              <Toma video={e.video!} dur={e.cuadros} zoom={e.zoom} flash={e.flash} sacudida={e.sacudida} />
               {e.palabra ? (<>
                 <AbsoluteFill style={{ background: "rgba(10,1,3,.38)" }} />
                 <Palabra texto={e.palabra} dur={e.cuadros} familia={p.familia} color={c.crema} />
-                {e.persona ? <Toma video={e.persona} dur={e.cuadros} zoom={e.zoom} sacudida={e.sacudida} filtro={GRADO} transparente /> : null}
+                {e.persona ? <Toma video={e.persona} dur={e.cuadros} zoom={e.zoom} sacudida={e.sacudida} transparente /> : null}
               </>) : null}
-              <Vineta />
+              <Vineta fuerza={0.2} />
             </AbsoluteFill>
           ) : <Negro texto={e.texto} dur={e.cuadros} familia={p.familia} color={c.crema} />}
         </Sequence>
