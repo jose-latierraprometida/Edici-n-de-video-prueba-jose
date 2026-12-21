@@ -130,3 +130,26 @@ def asignar_hablantes(palabras: list[dict], ruta: Path, dominancia_db: float = 4
             q["hablante"] = "izq" if l - r > dominancia_db else "der" if r - l > dominancia_db else None
         out.append(q)
     return out
+
+
+def filtro_voz(ruta: Path, tramos: list[dict], canal: int | None = None, dos_mics: bool = False,
+               diferencia_db: float = 12.0) -> str:
+    """Filtro de ffmpeg para que la voz suene en los dos oídos ("" si ya está bien).
+
+    Con el micrófono en un solo canal del estéreo, el reel se oía por un solo lado. Con dos micrófonos
+    (uno por canal), cada persona se oía por un oído distinto."""
+    x = leer_audio(ruta, 16000)
+    if x.shape[1] != 2:
+        return ""
+    if dos_mics:
+        return "pan=stereo|c0=0.7*c0+0.7*c1|c1=0.7*c0+0.7*c1,alimiter=limit=0.95:level=0"
+    if canal is None:
+        y = np.concatenate([x[int(t["inicio"] * 16000):int(t["fin"] * 16000)] for t in tramos] or [x])
+        if not len(y):
+            return ""
+        izq, der = (20 * np.log10(float(np.sqrt((y[:, c] ** 2).mean())) + 1e-7) for c in (0, 1))
+        if abs(izq - der) < diferencia_db:
+            return ""
+        canal = 0 if izq > der else 1
+    canal = 1 if canal else 0
+    return f"pan=stereo|c0=c{canal}|c1=c{canal}"

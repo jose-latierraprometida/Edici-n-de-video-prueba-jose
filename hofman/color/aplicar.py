@@ -1,5 +1,7 @@
 """Preparar los LUT que se aplican a un video (técnico de cámara + look)."""
 from pathlib import Path
+import hashlib
+import os
 import sys
 
 from ..medios import detectar_entrada
@@ -9,6 +11,14 @@ from .lut import construir_lut
 
 OFICIALES = RAIZ / "luts" / "oficiales"
 GENERADOS = RAIZ / "luts" / "generados"
+
+
+def _huella(look: Look) -> str:
+    """Igual en todas las corridas (hash() de Python cambia en cada una) y distinta si cambian las fórmulas."""
+    h = hashlib.sha1(repr(look).encode())
+    for n in ("look.py", "transfer.py", "lut.py"):
+        h.update((Path(__file__).parent / n).read_bytes())
+    return h.hexdigest()[:12]
 
 
 def luts_para(info: dict, entrada: str, look: Look, lut_tecnico: str | None = None, avisar=True) -> list[Path]:
@@ -26,8 +36,10 @@ def luts_para(info: dict, entrada: str, look: Look, lut_tecnico: str | None = No
                              "o usa --lut-tecnico RUTA.cube")
         luts.append(tecnico)
         entrada = "rec709"
-    cache = GENERADOS / f"{entrada}__{look.nombre}__{abs(hash(repr(look))) % 10**8}.cube"
+    cache = GENERADOS / f"{entrada}__{look.nombre}__{_huella(look)}.cube"
     if not cache.exists():
-        construir_lut(entrada, look, cache)
+        tmp = cache.with_name(f"{cache.stem}.{os.getpid()}.tmp.cube")  # nunca dejar un LUT a medias
+        construir_lut(entrada, look, tmp)
+        tmp.replace(cache)
     luts.append(cache)
     return luts

@@ -8,7 +8,7 @@ Dentro de cada parte se aplican los cortes normales (silencios, muletillas, tart
 import re
 from pathlib import Path
 
-from .cortes import planificar
+from .cortes import anotar_palabras, planificar
 
 
 def _seg(t: str) -> float:
@@ -39,7 +39,7 @@ def leer_guion(ruta: Path) -> list[dict]:
 
 def planificar_guion(palabras: list[dict], mapa, partes: list[dict], **opciones) -> dict:
     """Planifica cada parte por separado y las une en el orden del guion."""
-    tramos, descartes, revisar = [], [], []
+    tramos, descartes, revisar, tomas = [], [], [], []
     salida = 0.0
     for k, p in enumerate(partes):
         sub = [w for w in palabras if p["inicio"] <= (w["inicio"] + w["fin"]) / 2 <= p["fin"]]
@@ -73,6 +73,8 @@ def planificar_guion(palabras: list[dict], mapa, partes: list[dict], **opciones)
         p["fin_salida"] = round(salida, 3)
         descartes += plan["descartes"]
         revisar += plan["revisar"]
+        tomas += plan["tomas"]
+    anotar_palabras(tramos, len(palabras))  # los bordes de cada parte se ajustaron arriba
     original = max(w["fin"] for w in palabras)
-    return {"tramos": tramos, "descartes": descartes, "revisar": revisar, "partes": partes,
+    return {"tramos": tramos, "descartes": descartes, "revisar": revisar, "tomas": tomas, "partes": partes,
             "duracion_original_s": round(original, 2), "duracion_final_s": round(salida, 2)}

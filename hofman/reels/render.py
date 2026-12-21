@@ -3,31 +3,50 @@ import subprocess
 from pathlib import Path
 
 from ..color.proceso import cadena_color, codificador
-from ..medios import requiere
+from ..medios import requiere, tamano
 
 FUNDIDO = 0.015
+LOTE = 20          # cortes que ffmpeg abre a la vez; con más, se arma por partes (memoria y archivos abiertos)
 
 
 def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: list[Path],
                     borrador: bool = False, encuadres: list[dict] | None = None,
                     capa: Path | None = None, tam_salida: tuple[int, int] | None = None,
                     acabado: dict | None = None, cine: dict | None = None, mascara: Path | None = None,
-                    detras: list[dict] | None = None, cierre: tuple[Path, float] | None = None):
+                    detras: list[dict] | None = None, cierre: tuple[Path, float] | None = None,
+                    voz: str = "", lote: int = LOTE, _pieza: bool = False, _borrador_final: bool = False):
     """capa: video transparente (subtítulos) del mismo largo que el resultado; tam_salida: su ancho y alto.
     detras: títulos detrás de la persona (ver reels/detras.py): tramo, png, inicio/fin dentro del tramo,
     corte (si el título se va con el corte) y mascara/mascara_desde (máscara de persona y su segundo 0).
-    cierre: (tarjeta transparente, segundos). Va en el mismo paso: el video se codifica una sola vez."""
+    cierre: (tarjeta transparente, segundos). Va en el mismo paso: el video se codifica una sola vez.
+    voz: filtro de audio para centrar la voz (ver energia.filtro_voz)."""
     requiere("ffmpeg")
     tramos = plan["tramos"]
     if not tramos:
         raise SystemExit("El plan no tiene tramos.")
     v = info.get("video", {})
     n = len(tramos)
+    if n > lote and not _pieza:
+        return _por_lotes(video, plan, salida, info, luts, borrador, encuadres, capa, tam_salida, acabado, cine,
+                          mascara, detras, cierre, voz, lote)
+    sw, sh = tamano(v)
+    # tamaño real del video armado (antes se suponía 1280x720 y los halos o la tarjeta no encajaban)
+    if encuadres:
+        aw, ah = (540, 960) if borrador else (1080, 1920)
+    elif borrador:
+        aw, ah = max(round(sw * 720 / sh / 2) * 2, 2), 720
+    else:
+        aw, ah = sw, sh
+    if tam_salida and not _pieza:
+        aw, ah = tam_salida
     # Cada tramo entra como su propia lectura del archivo, buscando el segundo exacto (-ss):
     # solo se decodifica lo que se usa y nada se acumula en memoria aunque el guion reordene.
     entradas: list[str] = []
     for t in tramos:
-        entradas += ["-ss", f"{t['inicio']:.3f}", "-t", f"{t['fin'] - t['inicio']:.3f}", "-i", str(video)]
+        if t.get("archivo"):  # pieza ya armada por _por_lotes
+            entradas += ["-i", str(t["archivo"])]
+        else:
+            entradas += ["-ss", f"{t['inicio']:.3f}", "-t", f"{t['fin'] - t['inicio']:.3f}", "-i", str(video)]
     idx_capa = n if capa else None
     if capa:
         entradas += ["-i", str(capa)]
@@ -36,9 +55,6 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
     if usar_mascara:
         for t in tramos:
             entradas += ["-ss", f"{t['inicio']:.3f}", "-t", f"{t['fin'] - t['inicio']:.3f}", "-i", str(mascara)]
-        sw, sh = (int(x) for x in v["resolucion"].split("x"))
-        if abs(v.get("rotacion") or 0) in (90, 270):
-            sw, sh = sh, sw
     por_tramo = {}
     for x in detras or []:
         t = tramos[x["tramo"]]
@@ -49,10 +65,6 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
         entradas += ["-ss", f"{t['inicio'] - x['mascara_desde']:.3f}", "-t", f"{t['fin'] - t['inicio']:.3f}",
                      "-i", str(x["mascara"])]
         por_tramo[x["tramo"]] = x
-        if "sw" not in locals():
-            sw, sh = (int(n) for n in v["resolucion"].split("x"))
-            if abs(v.get("rotacion") or 0) in (90, 270):
-                sw, sh = sh, sw
     color = cadena_color(luts, v.get("matriz"), v.get("rango"))
     partes = []
     for i, t in enumerate(tramos):
@@ -64,7 +76,7 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
             if borrador:
                 extra += ",scale=540:960"
         elif borrador:
-            extra = ",scale=-2:720"
+            extra = f",scale={aw}:{ah}"
         if i in por_tramo:
             from .detras import ENTRA, SALE
             x = por_tramo[i]
@@ -80,7 +92,10 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
             partes.append(f"[vbt{i}][pa{i}]overlay=0:0:format=yuv444p10[vt{i}]")
         else:
             partes.append(f"[{i}:v]setpts=PTS-STARTPTS,{color}{extra}[vt{i}]")
-        partes.append(f"[{i}:a]asetpts=PTS-STARTPTS,"
+        if t.get("archivo"):
+            partes.append(f"[{i}:a]asetpts=PTS-STARTPTS[at{i}]")
+            continue
+        partes.append(f"[{i}:a]asetpts=PTS-STARTPTS,{voz + ',' if voz else ''}"
                       f"afade=t=in:d={FUNDIDO},afade=t=out:st={max(d - FUNDIDO, 0):.3f}:d={FUNDIDO}[at{i}]")
         if usar_mascara:
             partes.append(f"[{base_m + i}:v]setpts=PTS-STARTPTS,format=yuv444p,scale={sw}:{sh}{extra}[mt{i}]")
@@ -89,17 +104,17 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
     if idx_mascara is not None:
         partes.append("".join(f"[mt{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[mc]")
     fuente = "[vc]"
-    # tamaño real del video armado: el de los subtítulos si lo hay; si no, se estima
-    if tam_salida:
-        aw, ah = tam_salida
-    elif encuadres:
-        aw, ah = (540, 960) if borrador else (1080, 1920)
-    else:
-        aw, ah = 1280, 720
     if cine:
         from ..color.cine import filtro as filtro_cine
         partes += filtro_cine(cine, aw, ah, fuente, "[mc]" if idx_mascara is not None else None, "[vcine]")
         fuente = "[vcine]"
+    if _pieza:  # sin pérdida y con 12 bits: el acabado, los subtítulos y la entrega van después
+        partes.append(f"{fuente}scale=out_color_matrix=bt709:out_range=tv,format=yuv444p12le[vo]")
+        subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *entradas, "-filter_complex",
+                        ";".join(partes), "-map", "[vo]", "-map", "[ac]", "-c:v", "ffv1", "-level", "3",
+                        "-slices", "12", "-colorspace", "bt709", "-color_range", "tv", "-c:a", "pcm_f32le",
+                        str(salida)], check=True)
+        return salida
     if acabado:
         from ..color.acabado import filtro as filtro_acabado
         ac = filtro_acabado(acabado, aw, ah)
@@ -107,7 +122,7 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
             partes.append(f"{fuente}{ac}[vac]")
             fuente = "[vac]"
     if capa:
-        w, h = tam_salida
+        w, h = aw, ah
         partes.append(f"[{idx_capa}:v]scale={w}:{h},format=yuva444p10le[sub];{fuente}[sub]overlay=0:0:format=auto:shortest=0:eof_action=pass[vs]")
         fuente = "[vs]"
     audio = "[ac]"
@@ -125,9 +140,10 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
         partes.append(f"[ac]apad=pad_dur={dc:.3f}[acier]")
         fuente, audio = "[vcier]", "[acier]"
     partes.append(f"{fuente}scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vo]")
-    enc = (["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p"] if borrador
+    rapido = borrador or _borrador_final
+    enc = (["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p"] if rapido
            else codificador())
-    if borrador:
+    if rapido:
         partes[-1] = f"{fuente}scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vo]"
     salida.parent.mkdir(parents=True, exist_ok=True)
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *entradas,
@@ -136,3 +152,36 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
            "-c:a", "aac", "-b:a", "256k", str(salida)]
     subprocess.run(cmd, check=True)
     return salida
+
+
+def _por_lotes(video, plan, salida, info, luts, borrador, encuadres, capa, tam_salida, acabado, cine, mascara,
+               detras, cierre, voz, lote):
+    """Muchos cortes: arma piezas de `lote` tramos sin pérdida y luego las une con el acabado, los subtítulos
+    y la tarjeta. El video final se comprime una sola vez, igual que siempre."""
+    import shutil
+    import tempfile
+    tramos = plan["tramos"]
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    dir_tmp = Path(tempfile.mkdtemp(prefix=".piezas_", dir=salida.parent))
+    try:
+        piezas = []
+        for a in range(0, len(tramos), lote):
+            b = min(a + lote, len(tramos))
+            f = renderizar_plan(video, {"tramos": tramos[a:b]}, dir_tmp / f"{a:04d}.mkv", info, luts, borrador,
+                                encuadres[a:b] if encuadres else None, cine=cine, mascara=mascara, voz=voz,
+                                detras=[dict(x, tramo=x["tramo"] - a) for x in detras or [] if a <= x["tramo"] < b],
+                                _pieza=True)
+            piezas.append({"inicio": 0.0, "fin": sum(t["fin"] - t["inicio"] for t in tramos[a:b]), "archivo": f})
+            print(f"Cortes {a + 1}-{b} de {len(tramos)} listos.", flush=True)
+        if encuadres:
+            w, h = (540, 960) if borrador else (1080, 1920)
+        else:
+            w, h = tamano(info["video"])
+            if borrador:
+                w, h = max(round(w * 720 / h / 2) * 2, 2), 720
+        info2 = {"video": {"resolucion": f"{w}x{h}", "matriz": "bt709", "rango": "tv", "rotacion": 0,
+                           "fps": info["video"].get("fps")}}
+        return renderizar_plan(video, {"tramos": piezas}, salida, info2, [], False, None, capa, tam_salida, acabado,
+                               cierre=cierre, lote=len(piezas), _borrador_final=borrador)
+    finally:
+        shutil.rmtree(dir_tmp, ignore_errors=True)

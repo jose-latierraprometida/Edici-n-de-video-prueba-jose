@@ -105,18 +105,29 @@ def palabras_en_salida(palabras: list[dict], tramos: list[dict]) -> list[dict]:
     def solape(w, t):
         return min(w["fin"], t["fin"]) - max(w["inicio"], t["inicio"])
 
+    # El plan ya sabe qué palabras suenan en cada tramo: esa lista manda. Solo se deduce por el tiempo si el
+    # plan es de antes, si alguien movió el tramo a mano o si la transcripción es otra.
+    listas = {}
+    for k, t in enumerate(tramos):
+        x = t.get("palabras")
+        if isinstance(x, dict) and x.get("total") == len(palabras) and x.get("de") == [t["inicio"], t["fin"]]:
+            listas[k] = set(x["i"])
+    fijas = {i for s in listas.values() for i in s}
+
     mejor = {}
     for i, w in enumerate(palabras):
-        if w["texto"].strip().lower() in ("marca",):
+        if len(listas) == len(tramos) or i in fijas:
             continue
         medio = (w["inicio"] + w["fin"]) / 2
         k = next((j for j, t in enumerate(tramos) if t["inicio"] <= medio < t["fin"]), None)
+        if k in listas:
+            continue  # el plan la quitó de ese tramo
         if k is None:
             for j in range(len(tramos) - 1):
                 t0, t1 = tramos[j], tramos[j + 1]
                 if t0.get("parte") == t1.get("parte") and t0["fin"] <= medio < t1["inicio"]:
                     k = max((j, j + 1), key=lambda x: solape(w, tramos[x]))
-                    if solape(w, tramos[k]) <= 0:
+                    if solape(w, tramos[k]) <= 0 or k in listas:
                         k = None
                     break
         if k is not None:
@@ -125,10 +136,11 @@ def palabras_en_salida(palabras: list[dict], tramos: list[dict]) -> list[dict]:
     for k, t in enumerate(tramos):
         a, b = t["inicio"], t["fin"]
         for i, w in enumerate(palabras):
-            if mejor.get(i) == k:
+            if (i in listas[k]) if k in listas else mejor.get(i) == k:
+                ini = min(max(w["inicio"], a), b)
                 out.append({"texto": w["texto"].strip(),
-                            "inicio": round(offset + max(w["inicio"], a) - a, 3),
-                            "fin": round(offset + min(w["fin"], b) - a, 3),
+                            "inicio": round(offset + ini - a, 3),
+                            "fin": round(offset + max(min(w["fin"], b), ini) - a, 3),
                             "parte": t.get("parte")})
         offset += b - a
     return out

@@ -288,6 +288,15 @@ def _fuente_modelos(video: Path, mw: int, mh: int, fps: float, cada: int, suaviz
     return fuente
 
 
+def _segundos(ruta: Path) -> float:
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(ruta)],
+                       capture_output=True, text=True)
+    try:
+        return float(r.stdout.strip())
+    except ValueError:
+        return 0.0
+
+
 def persona(video: Path, info: dict, inicio: float, fin: float, salida: Path, ancho: int = 540,
             suavizado: float = 0.5) -> Path:
     """Máscara de la persona (gris, FFV1) solo entre `inicio` y `fin` del original, en alta resolución
@@ -299,8 +308,8 @@ def persona(video: Path, info: dict, inicio: float, fin: float, salida: Path, an
     mw, mh = ancho, round(ancho * h / w / 2) * 2
     fps = v.get("fps") or 30
     a, b = int(round(inicio * fps)), int(round(fin * fps))
-    if salida.exists():
-        return salida
+    if salida.exists() and _segundos(salida) >= (b - a - 2) / fps:
+        return salida  # (si el tramo se alargó, la guardada queda corta y hay que rehacerla)
     fuente = _fuente_modelos(video, mw, mh, fps, 8, suavizado, False)
     tmp = salida.with_name(salida.stem + ".tmp" + salida.suffix)
     escritor = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray",

@@ -67,6 +67,29 @@ def resumen(ruta: Path) -> dict:
     return r
 
 
+def exigir(ruta: Path, audio: bool = True) -> dict:
+    """resumen() con mensajes claros: que el archivo exista, se pueda leer y traiga video (y sonido)."""
+    ruta = Path(ruta)
+    if not ruta.is_file():
+        raise SystemExit(f"No encuentro el video: {ruta}")
+    try:
+        info = resumen(ruta)
+    except subprocess.CalledProcessError as e:
+        raise SystemExit(f"No puedo leer {ruta.name}: parece incompleto o no es un video. "
+                         f"({(e.stderr or '').strip().splitlines()[-1:] or 'sin detalle'})")
+    if "video" not in info:
+        raise SystemExit(f"{ruta.name} no tiene imagen, solo sonido.")
+    if audio and not info["audio"]:
+        raise SystemExit(f"{ruta.name} no tiene sonido: Hofman corta el reel por la voz. Usa la toma con audio.")
+    return info
+
+
+def tamano(v: dict) -> tuple[int, int]:
+    """(ancho, alto) como se ve el video, ya girado. v: info["video"]."""
+    w, h = (int(n) for n in v["resolucion"].split("x"))
+    return (h, w) if abs(v.get("rotacion") or 0) in (90, 270) else (w, h)
+
+
 def detectar_entrada(info: dict) -> tuple[str, str]:
     """Adivina el perfil de color de la cámara. Devuelve (entrada, explicación)."""
     v = info.get("video") or {}

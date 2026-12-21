@@ -50,14 +50,54 @@ def _par(n: float) -> int:
     return int(n) // 2 * 2
 
 
-def _cara_principal(muestras, a, b):
-    """Muestras de la cara más grande dentro de [a, b]: lista de (t, x, y, h)."""
-    out = []
+def _personas(muestras, a, b) -> list[list[tuple]]:
+    """Une las caras de cada muestra en personas: una lista de (t, x, y, h, área) por cada una."""
+    pistas: list[list[tuple]] = []
     for m in muestras:
-        if a - 0.25 <= m["t"] <= b + 0.25 and m["caras"]:
-            c = m["caras"][0]
-            out.append((m["t"], c["x"], c["y"], c["h"]))
-    return out
+        if not (a - 0.25 <= m["t"] <= b + 0.25):
+            continue
+        libres = list(range(len(pistas)))
+        for c in m["caras"]:  # de la más grande a la más pequeña
+            def lejos(k):
+                q = pistas[k][-1]
+                return abs(q[1] - c["x"]) + 0.5 * abs(q[2] - c["y"])
+            k = min(libres, key=lejos, default=None)
+            # cuánto pudo moverse desde la última vez que se vio
+            paso = max(0.08, 1.2 * c["w"]) * (1 + max(m["t"] - pistas[k][-1][0] - 0.25, 0)) if k is not None else 0
+            p = (m["t"], c["x"], c["y"], c["h"], c["w"] * c["h"])
+            if k is not None and lejos(k) <= paso:
+                pistas[k].append(p)
+                libres.remove(k)
+            else:
+                pistas.append([p])
+    # dos pistas que no se cruzan en el tiempo son la misma persona que se movió rápido o se tapó
+    pistas.sort(key=lambda q: q[0][0])
+    juntas: list[list[tuple]] = []
+    for q in pistas:
+        previa = next((j for j in juntas if j[-1][0] < q[0][0]), None)
+        solapa = any(o is not q and o is not previa and o[0][0] <= q[0][0] <= o[-1][0] for o in pistas)
+        if previa is not None and not solapa:
+            previa.extend(q)
+        else:
+            juntas.append(list(q))
+    return juntas
+
+
+def _cara_principal(muestras, a, b, x_previa: float | None = None):
+    """Muestras de UNA persona dentro de [a, b]: lista de (t, x, y, h). Con varias en cuadro, la que más se ve
+    (tamaño por tiempo); si la del tramo anterior sigue ahí y pesa parecido, se queda con ella. Nunca se
+    cambia de persona dentro de un tramo: el encuadre iría y vendría por el medio, donde no hay nadie."""
+    ps = _personas(muestras, a, b)
+    if not ps:
+        return []
+    peso = lambda q: sum(p[4] for p in q)
+    mejor = max(ps, key=peso)
+    if x_previa is not None:
+        cerca = [q for q in ps if abs(float(np.median([p[1] for p in q])) - x_previa) < 0.12
+                 and peso(q) >= 0.5 * peso(mejor)]
+        if cerca:
+            mejor = max(cerca, key=peso)
+    return [p[:4] for p in mejor]
 
 
 def planificar_encuadre(tramos: list[dict], muestras: list[dict], ancho: int, alto: int, *,
@@ -69,18 +109,18 @@ def planificar_encuadre(tramos: list[dict], muestras: list[dict], ancho: int, al
         cw0, ch0 = alto * 9 / 16, alto
     else:
         cw0, ch0 = ancho, ancho * 16 / 9
-    ultimo = (0.5, 0.4)
+    ultimo, vista = (0.5, 0.4), False
     resultado = []
     t_salida = 0.0
     for k, t in enumerate(tramos):
         z = 1.0 if k % 2 == 0 else punch
         cw, ch = _par(cw0 / z), _par(ch0 / z)
-        caras = _cara_principal(muestras, t["inicio"], t["fin"])
+        caras = _cara_principal(muestras, t["inicio"], t["fin"], ultimo[0] if vista else None)
         if caras:
             xs = np.array([c[1] for c in caras]) * ancho
             ys = np.array([c[2] for c in caras]) * alto
             ts = np.array([c[0] for c in caras]) - t["inicio"]
-            ultimo = (float(np.median(xs)) / ancho, float(np.median(ys)) / alto)
+            ultimo, vista = (float(np.median(xs)) / ancho, float(np.median(ys)) / alto), True
         else:
             xs = np.array([ultimo[0] * ancho]); ys = np.array([ultimo[1] * alto]); ts = np.array([0.0])
 
@@ -118,11 +158,17 @@ def expresion(puntos: list) -> str:
     """Interpolación lineal por tramos en función de t, como expresión de ffmpeg."""
     if len(puntos) == 1:
         return str(puntos[0][1])
-    expr = str(puntos[-1][1])
-    for (t0, v0), (t1, v1) in reversed(list(zip(puntos, puntos[1:]))):
-        tramo = f"({v0}+({v1}-{v0})*(t-{t0})/{max(t1 - t0, 1e-3)})"
-        expr = f"if(lt(t\\,{t1})\\,{tramo}\\,{expr})"
-    return expr
+    # Como un árbol, no en cadena: ffmpeg no acepta más de ~100 «if» uno dentro de otro y un tramo de
+    # dos minutos lleva 120 puntos. Así, 120 puntos son 7 niveles.
+    ramas = [(t1, f"({v0}+({v1}-{v0})*(t-{t0})/{max(t1 - t0, 1e-3)})")
+             for (t0, v0), (t1, v1) in zip(puntos, puntos[1:])] + [(None, str(puntos[-1][1]))]
+
+    def arbol(a: int, b: int) -> str:
+        if b - a == 1:
+            return ramas[a][1]
+        m = (a + b) // 2
+        return f"if(lt(t\\,{ramas[m - 1][0]})\\,{arbol(a, m)}\\,{arbol(m, b)})"
+    return arbol(0, len(ramas))
 
 
 def _curva(u: str, tipo: str) -> str:

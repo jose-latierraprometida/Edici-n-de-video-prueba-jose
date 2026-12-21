@@ -1,6 +1,6 @@
 ---
 name: reel
-description: Editar un reel con Hofman: transcribir, quitar silencios, muletillas, tartamudeos, tomas repetidas y frases al camarógrafo, revisar el plan y exportar con color. Úsala cuando Jose pida editar, cortar o limpiar un video corto o un reel.
+description: "Editar un reel con Hofman: transcribir, quitar silencios, muletillas, tartamudeos, tomas repetidas y frases al camarógrafo, revisar el plan y exportar con color. Úsala cuando Jose pida editar, cortar o limpiar un video corto o un reel."
 ---
 
 # Editar un reel con Hofman
