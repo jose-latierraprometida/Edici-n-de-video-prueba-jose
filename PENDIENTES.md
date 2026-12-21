@@ -1,6 +1,6 @@
 # Pendientes de Hofman
 
-Estado al 17 dic 2026 (noche). Lo trabaja Claude Code en el Mac de Jose (`~/Hofman`).
+Estado al 21 dic 2026 (madrugada). Lo trabaja Claude Code en el Mac de Jose (`~/Hofman`).
 Reel de prueba: testimonio de Diana para Coloreando Corazones (`IMG_3900.mov`,
 carpeta `salidas/coloreando-corazones/IMG_3900/` con guion.txt, acentos.txt, zooms.txt, detras.txt y cierre.txt).
 Render de referencia: `reel render IMG_3900.mov --vertical --subtitulos --cierre 4 --musica hofman`.
@@ -42,6 +42,14 @@ Reglas de edición de Jose: ver `CLAUDE.md` (ORGÁNICO y CINEMATOGRÁFICO).
    escucha, donde más gesticula (activo por defecto; `--sin-reacciones` lo apaga, `--look ninguno` quita el color).
    Falta: igualar cámaras en Log/HLG, plano general (Osmo) si existe, sacar el reel vertical de un
    momento elegido, y afinar el puntaje (todavía sube algo de charla de producción).
+
+## Hecho en la noche del 20 al 21 dic 2026
+- Episodio 2 completo armado desde la carpeta, con tráiler, entrada y paso a la cocina en Remotion.
+- Auditoría de podcast y reels: más de 25 fallas corregidas.
+- Biblioteca de tomas buscable, la canción entra por su mejor parte, mejor toma, .srt, capítulos.
+- Conocido y sin resolver: videos a 25 cuadros pueden verse con un leve tirón al pasar a 24; grabadora de sonido externa
+  todavía no se usa; dos cámaras iguales en una misma carpeta con relojes muy distintos se toman como una.
+  `luts/generados/` pesa cerca de 900 MB, casi todo viejo: borrar solo si Jose dice que sí.
 
 ## Hecho el 17 dic 2026
 - Google Sans en Coloreando Corazones; música a -20 dBFS con entrada suave y compresión suave.

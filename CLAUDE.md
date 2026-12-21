@@ -44,3 +44,16 @@ Hofman tiene dos palabras mayores: **ORGÁNICO y CINEMATOGRÁFICO**.
    A Jose solo le llegan MUY POCOS puntos marcados (máximo 8), y solo los que son de verdad suyos.
 4. `armar` monta, controla y saca el video de repaso; con errores no se entrega. `--desde/--hasta` para ensayos cortos.
 5. `responder 1=si 2=no` aplica lo que diga Jose; volver a `armar`. 6. `reel --desde --hasta` saca un vertical.
+7. **Claves de `decisiones.json` por bloque:** `evitar` (cámara y momento en que alguien la movió), `camaras` (orden si nadie
+   tiene cámara propia), `insertos` (toma de apoyo sobre la voz). **Globales:** `intro` (una pieza o lista), `antes`
+   `{"3": ruta}` (pieza justo antes de ese bloque), `cierre`.
+8. **Piezas animadas** (tráiler, entrada, paso de escena): guion en `T/piezas.json`, `episodio animar trailer entrada paso`.
+   Mirar SIEMPRE los cuadros antes de mandar. Medir el volumen de cada una (-14 LUFS, el volumen que percibe el oído).
+9. `entrega` deja subtítulos .srt, capítulos de YouTube y transcripción con nombres. `reel` sale subtitulado con la marca.
+
+## Tomas y canciones
+- `tomas leer CARPETA`, mirar la hoja de contacto, `tomas describir`, y luego `tomas buscar CARPETA "manos picando cebolla"`.
+- `pista parte CANCION --dur 30`: por dónde debe entrar la canción. En los reels lo hace solo si no se pasa `--pista-desde`.
+
+## Color
+- Cada persona se iguala consigo misma entre cámaras; nunca llevar pieles distintas al mismo tono.
