@@ -622,3 +622,59 @@ def reel(trabajo: Path, t0: float, t1: float, salida: Path, look, avisar=print) 
                     "-i", res["video"], "-map", "0:v", "-map", "1:a:0", "-c:v", "copy", "-af", f"afade=t=out:st={max(n - 0.2, 0):.3f}:d=0.2",
                     "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(salida)], check=True)
     return salida
+
+
+def ajustar_a_palabras(palabras: list[dict], t0: float, t1: float) -> tuple[float, float]:
+    """Entra justo antes de la primera palabra completa y sale con aire después de la última."""
+    dentro = [w for w in palabras if w["inicio"] >= t0 - 0.35 and w["fin"] <= t1 + 0.35]
+    if not dentro:
+        raise SystemExit("En ese momento no habla nadie.")
+    i = palabras.index(dentro[0])
+    antes = palabras[i - 1]["fin"] if i else 0.0
+    k = palabras.index(dentro[-1])
+    luego = palabras[k + 1]["inicio"] if k + 1 < len(palabras) else dentro[-1]["fin"] + 1
+    return max(dentro[0]["inicio"] - 0.08, (antes + dentro[0]["inicio"]) / 2, 0), min(dentro[-1]["fin"] + 0.45, (dentro[-1]["fin"] + luego) / 2 + 0.05)
+
+
+def palabras_de(trabajo: Path, t0: float, t1: float) -> list[dict]:
+    """Las palabras de un pedazo del episodio, ya corregidas y contadas desde su comienzo."""
+    from .entrega import corregir
+    ws = corregir(_leer(trabajo / "transcripcion.json")["palabras"], _leer(trabajo / "decisiones.json", {}).get("correcciones", {}))
+    return [{**w, "texto": w["texto"].strip(), "inicio": w["inicio"] - t0, "fin": w["fin"] - t0}
+            for w in ws if w["inicio"] >= t0 - 0.05 and w["fin"] <= t1 + 0.05]
+
+
+def animar_reel(video: Path, palabras: list[dict], pedidos: list[dict], dur: float, marca: dict, fuentes: str) -> tuple[Path, list]:
+    """Animaciones en la palabra exacta. Devuelve el video y los momentos en que los subtítulos se apartan."""
+    from .. import animar
+    d = video.with_name(video.stem + "_animaciones")
+    d.mkdir(exist_ok=True)
+    capas = animar.apoyar_detras(animar.plan(palabras, pedidos, dur), video, d)
+    for c in capas:
+        for x in c["avisos"]:
+            print(f"  ojo, {c['tipo']}: {x}")
+    listas = animar.capas(capas, marca, d, 1080, 1920, FPS, fuentes)
+    out = animar.poner(video, listas, video.with_name(video.stem + "_animado.mp4"))
+    return Path(out), [(c["inicio"], c["fin"]) for c in capas if c["zona"] in ("abajo", "centro")]
+
+
+def subtitular(video: Path, palabras: list[dict], dur: float, estilo: dict, callar=(), salida: Path | None = None) -> Path:
+    """Los subtítulos de la marca encima de un reel; se callan mientras una animación ya dice lo mismo."""
+    from ..reels import subtitulos as st
+    grupos, tanda = [], []
+    tapada = lambda w: any(a - 0.05 <= (w["inicio"] + w["fin"]) / 2 < b - 0.1 for a, b in callar)
+    for w in [*palabras, None]:
+        if w is None or tapada(w):
+            if tanda:
+                tope = next((a for a, _ in sorted(callar) if a >= tanda[-1]["inicio"]), dur)
+                grupos += st.agrupar(tanda, max_palabras=estilo.get("max_palabras", 3), duracion=min(tope, dur))
+            tanda = []
+        else:
+            tanda.append(w)
+    capa = st.renderizar_capa(grupos, estilo, 1080, 1920, FPS, dur, video.with_name(video.stem + "_subs.mov"))
+    out = salida or video.with_name(video.stem + "_subtitulado.mp4")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(capa), "-filter_complex",
+                    "[0:v][1:v]overlay=eof_action=pass:format=yuv420p10,format=yuv420p[v]", "-map", "[v]", "-map", "0:a", "-c:v", "h264_videotoolbox", "-b:v", "14M",
+                    "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-c:a", "copy",
+                    "-movflags", "+faststart", str(out)], check=True)
+    return out

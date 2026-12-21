@@ -24,3 +24,10 @@ def test_srt_y_capitulos():
     assert t.startswith("1\n01:01:01,500 --> 01:01:03,000\n") and max(map(len, t.splitlines())) <= 45
     c = entrega.capitulos([{"t": 75.9, "titulo": "B"}, {"t": 0, "titulo": "A"}, {"t": 78, "titulo": "pegado"}])
     assert c == "0:00 A\n1:15 B\n"
+
+
+def test_correcciones_conservan_los_tiempos():
+    ws = [_p("en", 0, .2), _p("Aso", .3, .5), _p("Lazo,", .5, .9), _p("sí", 1, 1.2)]
+    r = entrega.corregir(ws, {"aso lazo": "A Solaz,"})
+    assert [w["texto"] for w in r] == ["en", "A", "Solaz,", "sí"]
+    assert r[1]["inicio"] == .3 and abs(r[2]["fin"] - .9) < 1e-6

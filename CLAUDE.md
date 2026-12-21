@@ -50,6 +50,9 @@ Hofman tiene dos palabras mayores: **ORGÁNICO y CINEMATOGRÁFICO**.
 8. **Piezas animadas** (tráiler, entrada, paso de escena): guion en `T/piezas.json`, `episodio animar trailer entrada paso`.
    Mirar SIEMPRE los cuadros antes de mandar. Medir el volumen de cada una (-14 LUFS, el volumen que percibe el oído).
 9. `entrega` deja subtítulos .srt, capítulos de YouTube y transcripción con nombres. `reel` sale subtitulado con la marca.
+   Antes de entregar, leer la transcripción y poner lo mal oído en `correcciones` {"mal": "bien"} de `decisiones.json`.
+10. **Animaciones en la palabra:** `reel … --animar pedidos.json` o `animar VIDEO --pedidos pedidos.json` (`animar --tipos`).
+   Textos cortos, que no tapen la cara; los subtítulos se apartan solos. Solo donde el guion lo pide (una lista, una cifra).
 
 ## Tomas y canciones
 - `tomas leer CARPETA`, mirar la hoja de contacto, `tomas describir`, y luego `tomas buscar CARPETA "manos picando cebolla"`.

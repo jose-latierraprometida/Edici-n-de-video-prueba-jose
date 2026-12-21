@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from .multicam import PASO
@@ -21,6 +22,30 @@ def _dos(texto: str) -> str:
     cortes = [i for i, c in enumerate(texto) if c == " "]
     k = min(cortes, key=lambda i: abs(i - len(texto) / 2), default=None)
     return texto if k is None else texto[:k] + "\n" + texto[k + 1:]
+
+
+def corregir(palabras: list[dict], pares: dict[str, str]) -> list[dict]:
+    """Lo que el transcriptor oyó mal, frase por frase ({"mal": "bien"}), sin perder los tiempos."""
+    limpia = lambda t: re.sub(r"[^\wáéíóúüñ]", "", t.lower())
+    out = list(palabras)
+    for mal, bien in pares.items():
+        busca, pone = [limpia(x) for x in mal.split()], bien.split()
+        i = 0
+        while busca and i <= len(out) - len(busca):
+            tramo = out[i:i + len(busca)]
+            if [limpia(w["texto"]) for w in tramo] == busca:
+                a, b = tramo[0]["inicio"], tramo[-1]["fin"]
+                largo = sum(map(len, pone)) or 1
+                nuevas, t = [], a
+                for x in pone:
+                    f = t + (b - a) * len(x) / largo
+                    nuevas.append({**tramo[0], "texto": x, "inicio": round(t, 3), "fin": round(f, 3)})
+                    t = f
+                out[i:i + len(busca)] = nuevas
+                i += len(nuevas)
+            else:
+                i += 1
+    return out
 
 
 def quien_en(quien: list[int], a: float, b: float) -> int:
@@ -80,6 +105,7 @@ def preparar(trabajo: Path, carpeta: Path, nombre: str) -> list[Path]:
     r, palabras = lee("resumen.json"), lee("transcripcion.json")["palabras"]
     quien = lee("hablantes.json")["quien"]
     dec = lee("decisiones.json") if (trabajo / "decisiones.json").exists() else {}
+    palabras = corregir(palabras, dec.get("correcciones", {}))
     personas = {}
     for b in r["bloques"]:
         for k, c in enumerate(json.loads((trabajo / f"bloque_{b['bloque']}" / "preparado.json").read_text(encoding="utf-8"))["personas"]):
