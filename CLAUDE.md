@@ -148,9 +148,16 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - Medir la luz del fondo a lo largo de CADA toma: si la cámara iba con exposición automática, la luz sube y baja sola; compensarla cuadro por cuadro.
 - **Tomas de banco (stock) con «recuerdo filmado»:** menos color, tono cálido, grano muy bajo y encuadre cercano. Las tomas propias van con su color natural.
   En tomas de un retiro, encuadrar para que no se reconozca a los participantes. Primero buscar en lo que Jose ya grabó.
-- **Uniones de la misma toma sin cara doble:** un fundido simple encima dos caras; mover una hacia la otra (flujo óptico) y mirar los cuadros de cada unión.
+- **Uniones de la misma toma sin cara doble:** un fundido simple encima dos caras, y mover una hacia la otra (flujo óptico) parece la cámara yéndose
+  de lado si la cara cambió de lugar (error real, Jose lo vio dos veces). Flujo óptico solo si la cara casi no se mueve; si no, tapar la unión con una toma de apoyo.
   Un dibujo que cruza un corte conserva su tamaño y su lugar. Sombra del fondo fija todo el video, nunca que entre y salga con los textos.
 - Antes de armar en calidad final, comprobar que estén todas las tomas, y mostrar una versión liviana completa para aprobar el ritmo.
+- **Frases repetidas escondidas:** una palabra de más de 1,1 s en la transcripción puede tapar una frase dicha dos veces. Transcribir ese pedazo solo,
+  mirar el espectrograma y dejar la última. Después de cada corte, leer el guion seguido: la frase debe tener sentido completo.
+- **Tomas de apoyo de 6 a 7 segundos.** Tapan uniones que se notan y gestos raros (espantar un insecto). Las propias llevan el mismo grano sutil que las de banco.
+- **Luz cálida de cámara** (naranja, unos 18 cuadros, el punto más fuerte en el corte): para cortes con cambio de tamaño que no tapa una toma. Pocas veces.
+- **Testimonio vertical dentro de un video horizontal:** lámina flotante sobre una toma propia, con su voz limpia al mismo volumen y subtítulos.
+- Un dibujo entra solo si se entiende por qué está ahí; si hay que explicarlo, sobra. El video cierra suave a negro, sin cortar en seco.
 - Pocos saltos de encuadre. No estirar la toma: el plano más cercano, nunca menos ancho que la salida en 1080p.
 
 ## Qué es de todos y qué es de cada marca
