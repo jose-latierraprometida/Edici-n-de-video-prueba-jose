@@ -112,6 +112,10 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - **Coloreando Corazones titula con Raíz**, su letra propia (`detras_js`, `detras_nombre`; `detras.dibujar_js`): solo MAYÚSCULAS y textos cortos.
   El `.js` va en `fuentes/` (repositorio coloreando-corazones, `tipografia/lettering.js`). Minúsculas y textos largos: Google Sans.
 - `hofman/sonido/escritura.py`: roce de lápiz por letra, con grabación real de papel.
+- **Cinta que pasa** (última fecha, cupos): `reels/cinta.py`, `dibujar` (con la letra de la marca) y `poner` encima del reel terminado, con el sonido
+  copiado tal cual. Va arriba del título (y = 80), 4 px por cuadro; una «o» entre números, pequeña, para que no parezca un cero. La fecha de la cinta
+  debe decir lo mismo que el cierre.
+- Cierre nuevo de un cliente: volver a medir su arco (`medidas`), los tiempos de cada renglón y la duración de la música.
 - **Criterio con el tiempo en pantalla:** la palabra con fuerza («heridas») se queda; un «y», «que» o «para» nunca ocupa solo la pantalla
   ni cierra un renglón. Leer la lista de subtítulos con sus tiempos antes de armar.
 - **La última palabra de la persona («gracias») se oye y se lee**, aunque haya que apagar otras voces alrededor.
