@@ -138,7 +138,10 @@ def preparar_bloque(b: dict, d: Path, nombres: dict, contexto: str | None, avisa
          "voz": voz.astype(int).tolist(), "palabras": palabras, "cortes": cortes, "voz_fuera": fuera, "aparte": aparte,
          "sonido": inf}
     _guardar(d / "preparado.json", r)
-    (d / "lectura.txt").write_text(lectura(r, nombres), encoding="utf-8")
+    from ..reels.control import gagueos
+    sospechas = gagueos(tr["palabras"], [{"inicio": 0, "fin": dur}], mapa)      # repeticiones que el texto no muestra
+    (d / "lectura.txt").write_text(lectura(r, nombres) + ("\n\nREVISAR DE OÍDO (posibles gagueos que el texto no muestra):\n  - "
+                                                          + "\n  - ".join(sospechas) if sospechas else ""), encoding="utf-8")
     return r
 
 

@@ -26,6 +26,16 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
         raise SystemExit("El plan no tiene tramos.")
     v = info.get("video", {})
     n = len(tramos)
+    if not _pieza and v.get("audio", True) is not False:         # el fondo de una toma ruidosa se iguala al de las demás
+        from ..sonido.limpieza import emparejar, piso
+        reales = [t for t in tramos if not t.get("archivo") and "limpia" not in t]
+        try:
+            for t, f in zip(reales, emparejar([piso(video, t["inicio"], t["fin"] - t["inicio"]) for t in reales])):
+                t["limpia"] = f
+                if f:
+                    print(f"Ruido de fondo: la toma «{t.get('texto', '')[:30]}» traía más que las demás; la limpio.")
+        except subprocess.CalledProcessError:
+            pass                                                 # video sin audio
     if n > lote and not _pieza:
         return _por_lotes(video, plan, salida, info, luts, borrador, encuadres, capa, tam_salida, acabado, cine,
                           mascara, detras, cierre, voz, lote)
@@ -103,7 +113,7 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
         baja = "".join(f"*(1-clip(min((t-{a - t['inicio']:.3f})/.05,({b - t['inicio']:.3f}-t)/.05),0,1))" for a, b in callados(t))
         ratos = f"asetnsamples=128,volume='1{baja}':eval=frame," if baja else ""
         partes.append(f"[{i}:a]asetpts=PTS-STARTPTS,{voz + ',' if voz else ''}"
-                      f"{ratos}afade=t=in:d={FUNDIDO},afade=t=out:st={max(d - FUNDIDO, 0):.3f}:d={FUNDIDO}[at{i}]")
+                      f"{t['limpia'] + ',' if t.get('limpia') else ''}{ratos}afade=t=in:d={FUNDIDO},afade=t=out:st={max(d - FUNDIDO, 0):.3f}:d={FUNDIDO}[at{i}]")
         if usar_mascara:
             partes.append(f"[{base_m + i}:v]setpts=PTS-STARTPTS,format=yuv444p,scale={sw}:{sh}{extra}[mt{i}]")
     partes.append("".join(f"[vt{i}][at{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=1[vc][ac]")

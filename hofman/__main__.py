@@ -184,8 +184,8 @@ def cmd_reel_cortes(a):
     guardar_json(d / "plan.json", plan)
     print(f"Plan: {d / 'plan.json'}")
     print(f"Duración: {plan['duracion_original_s']} s -> {plan['duracion_final_s']} s")
-    from .reels.control import revisar_plan
-    avisos = revisar_plan(plan, mapa)
+    from .reels.control import gagueos, revisar_plan
+    avisos = revisar_plan(plan, mapa) + gagueos(t["palabras"], plan["tramos"], mapa)
     print("Control: todo bien." if not avisos else "Control — revisar antes de entregar:\n  - " + "\n  - ".join(avisos))
     print("Queda:")
     for x in plan["tramos"]:

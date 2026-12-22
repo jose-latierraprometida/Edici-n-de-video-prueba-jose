@@ -2,7 +2,8 @@
 import subprocess
 from pathlib import Path
 
-VOZ = ("highpass=f=80,afftdn=nf=-25:tn=1,"
+# El limpiador va fijo: si se deja que «aprenda» (tn=1), los primeros segundos suenan con ruido y luego se limpia (Jose lo notó)
+VOZ = ("highpass=f=80,afftdn=nr=12:nf=-45,"
        "equalizer=f=250:t=q:w=1:g=-2,equalizer=f=3500:t=q:w=1.2:g=2.5,"
        "acompressor=threshold=-22dB:ratio=3:attack=8:release=150:makeup=2,"
        "loudnorm=I=-16:TP=-2:LRA=9")

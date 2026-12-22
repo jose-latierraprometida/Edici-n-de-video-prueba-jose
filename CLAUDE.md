@@ -31,6 +31,34 @@ Hofman tiene dos palabras mayores: **ORGÁNICO y CINEMATOGRÁFICO**.
 - **Antes de entregar:** leer el «Control» que imprimen `reel cortes` y `reel render` (hofman/reels/control.py)
   y resolverlo; pruebas cortas (5-15 s) del momento en revisión; mandar cada archivo apenas esté listo.
 
+## Correcciones de Jose: valen para TODO Hofman (reels, podcast, tráiler, piezas), siempre
+Pedido de Jose (21 dic 2026): cada corrección suya se anota aquí el mismo día y se aplica en los dos módulos, con aviso automático y prueba
+cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en `proyectos/<marca>/`.
+**Voz y cortes**
+- Ni gagueos ni muletillas («en… en… en», «o sea», «eh»). El texto NO los muestra todos: Whisper junta tres «en» en uno largo o se los salta.
+  Leer el aviso de `control.gagueos` (sale en `reel cortes` y al final de `lectura.txt` del podcast) y comprobar con espectrograma.
+- Fondo parejo: si una toma trae más ruido, se limpia esa (`sonido/limpieza.py`, automático en reels). Limpiador fijo, nunca `tn=1`: con él el
+  comienzo suena sucio y después se limpia.
+- Cambiar una cosa no daña otra: al tocar color o encuadre, el sonido se copia tal cual y se vuelve a comprobar (y al revés).
+- Volver a transcribir la mezcla final y revisar segundo a segundo antes de mandar.
+**Cortes y zoom**
+- Corte sobre la misma toma: acercar 1,2x o más (`cerca`), o nada. Un acercamiento chiquito parece un salto. Y nunca otro zoom enseguida.
+**Textos en pantalla**
+- La palabra pequeña que va antes de la grande se pega encima de ella y arranca donde ella arranca; nunca sola y separada.
+- La palabra con fuerza se queda; un «y» o un «que» nunca se queda solo. Cada subtítulo sale cuando la palabra suena de verdad.
+- Títulos grandes detrás de la persona: se leen completos. Probar la letra en imagen quieta antes de armar.
+**Color**
+- Medir la piel por zonas (frente, mejillas, mentón, cuello) y mirarla ampliada: ni verdosa, ni amarilla, ni roja, ni pálida. Cambios sutiles.
+- Un ajuste fijo por persona, nunca uno distinto por plano. Intro, piezas animadas y episodio, con el mismo color (`<Img>` y filtros de Remotion
+  pueden cambiarlo: comparar un cuadro antes y después).
+**Imagen y diseño**
+- Transiciones: la imagen entera se transforma; nada de persona recortada y pegada sobre un papel.
+- El concepto gráfico de una marca no se usa en otra. La calidad de diagramación sí es común.
+**Sonido**
+- Música y efectos también en los reels. Los efectos, en el tono de la música o de grabaciones reales; nunca golpes ni soplos de computador al inicio.
+**Trato**
+- Decidir los detalles, mandar cada archivo apenas esté listo, máximo 8 puntos para revisar. Si Jose oye o ve algo, es cierto: buscarlo ahí.
+
 ## Estructura
 - `hofman/color/` transferencias (Apple Log, Rec.709), looks y LUT `.cube`; `proceso.py` aplica con ffmpeg.
 - `hofman/audio/revisar.py` revisión técnica de pistas de micrófono.

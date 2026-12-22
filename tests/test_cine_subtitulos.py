@@ -107,3 +107,31 @@ for(const [k,v] of Object.entries({x:o.x-w/2,y:o.y-o.cap,width:w,height:o.cap,fi
     im = Image.open(p)
     a, _, b, _ = im.getbbox()
     assert im.size == (540, 960) and abs((b - a) - .8 * 540) < 4 and im.getpixel((270, im.getbbox()[1] + 20))[:3] == (0x2B, 0x24, 0x20)
+
+
+class _Mapa:
+    def __init__(self, islas):
+        self.islas = islas
+
+    def islas_de_voz(self, a, b, unir=.25, minimo=.04):
+        return [x for x in self.islas if a <= x[0] < b]
+
+
+def test_gagueo_que_el_texto_no_muestra():
+    from hofman.reels.control import gagueos
+    w = [{"texto": "en", "inicio": 1.0, "fin": 3.1}, {"texto": "tranquilidad", "inicio": 3.1, "fin": 4.2}]
+    t = [{"inicio": 0, "fin": 5}]
+    assert len(gagueos(w, t, _Mapa([(1.2, 1.5), (1.7, 1.9), (3.1, 4.2)]))) == 1
+    assert not gagueos(w, t, _Mapa([(1.2, 3.0), (3.1, 4.2)])) and not gagueos(w, [{"inicio": 6, "fin": 9}], _Mapa([(1.2, 1.5), (1.7, 1.9)]))
+
+
+def test_acercamiento_timido_avisa():
+    from hofman.reels.control import revisar_plan
+    plan = lambda c: {"tramos": [{"inicio": 0, "fin": 3, "texto": "a"}, {"inicio": 5, "fin": 8, "texto": "b", "cerca": c}]}
+    assert any("parece un error" in x for x in revisar_plan(plan(1.1))) and not revisar_plan(plan(1.24))
+
+
+def test_solo_se_limpia_la_toma_ruidosa():
+    from hofman.sonido.limpieza import emparejar
+    f = emparejar([-52, -60, -61, float("nan"), -60])
+    assert f[0].startswith("afftdn") and f[1:] == ["", "", "", ""]

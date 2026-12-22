@@ -8,6 +8,18 @@ const LLEGA = Easing.bezier(0.16, 1, 0.3, 1);
 const va = (t: number, a: number, b: number, e = LLEGA) => interpolate(t, [a, Math.max(b, a + 0.001)], [0, 1], { easing: e, extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 const SALE = 0.14, ANTES = 0.05;
 
+// Tinta de la letra grande: cuánto sube el pedazo que queda debajo de lo pequeño, y dónde empieza
+let lienzo: CanvasRenderingContext2D | null = null;
+const tinta = (texto: string, fuente: string, hasta: number) => {
+  lienzo = lienzo || document.createElement("canvas").getContext("2d")!;
+  lienzo.font = fuente;
+  let n = 1;
+  while (n < texto.length && lienzo.measureText(texto.slice(0, n)).width < hasta) n++;
+  const m = lienzo.measureText(texto.slice(0, n));
+  return { sube: m.actualBoundingBoxAscent, izq: -m.actualBoundingBoxLeft };
+};
+const mide = (texto: string, fuente: string) => { lienzo = lienzo || document.createElement("canvas").getContext("2d")!; lienzo.font = fuente; return lienzo.measureText(texto).width; };
+
 export const SubtitulosCine: React.FC<{ estilo: EstiloSubtitulos; grupos: Grupo[]; t: number; escala: number }> = ({ estilo: e, grupos, t, escala: k }) => {
   const g = grupos.find((x) => t >= x.inicio - ANTES && t < x.fin);
   // un velo muy suave abajo, para que el marfil se lea sobre ropa clara
@@ -36,15 +48,20 @@ export const SubtitulosCine: React.FC<{ estilo: EstiloSubtitulos; grupos: Grupo[
   const v = va(t, a - ANTES, a + dur, Easing.bezier(0.45, 0.05, 0.3, 1));
   const linea = va(t, a + 0.18, a + 0.18 + 0.7, Easing.bezier(0.65, 0, 0.35, 1));
   const ancho = Math.min(texto.length * tam * 0.38 + 60, 860);
+  // lo pequeño va pegado encima de la palabra grande y arranca donde ella arranca
+  const chico = e.tamano * 0.86, fam = `"${e.acento_fuente}"`;
+  const arriba = tinta(texto, `${e.acento_peso} ${tam}px ${fam}`, mide(chicas.map((p) => p.texto).join(" "), `${e.peso} ${chico}px "${e.fuente}"`) + 0.1 * tam);
   const color = e.trazo || e.acento_color || e.color_activo;
   return (
     <AbsoluteFill>
       {velo}
       <div style={caja}>
-        {chicas.length ? <div style={{ ...fila, fontSize: e.tamano * 0.86 * k, marginBottom: -0.02 * tam * k }}>{chicas.map(palabra)}</div> : null}
         <div style={{ fontFamily: `"${e.acento_fuente}", cursive`, fontWeight: e.acento_peso, fontSize: tam * k, lineHeight: 1.12, color: e.color, whiteSpace: "nowrap", WebkitTextStroke: `${1.6 * k}px ${e.color}`,
           margin: `0 ${-80 * k}px`, padding: `0 ${80 * k}px`,
           filter: `drop-shadow(0 ${3 * k}px ${7 * k}px rgba(20,12,8,.62)) drop-shadow(0 0 ${22 * k}px rgba(20,12,8,.42))`, transform: `scale(${1 + 0.035 * va(t, a, g.fin, (x) => x)})` }}>
+          {chicas.length ? <span style={{ position: "relative", display: "inline-block", width: 0, height: 0 }}>
+            <span style={{ ...fila, flexWrap: "nowrap", position: "absolute", left: (0.35 * tam + arriba.izq) * k, bottom: (arriba.sube + 0.1 * chico) * k, fontSize: chico * k, lineHeight: 0.92, WebkitTextStroke: "0", whiteSpace: "nowrap" }}>{chicas.map(palabra)}</span>
+          </span> : null}
           <span style={{ display: "inline-block", padding: `${0.18 * tam * k}px ${0.35 * tam * k}px`, margin: `${-0.18 * tam * k}px 0`, WebkitMaskImage: `linear-gradient(100deg, #000 ${v * 128 - 26}%, transparent ${v * 128}%)`, maskImage: `linear-gradient(100deg, #000 ${v * 128 - 26}%, transparent ${v * 128}%)` }}>{texto}</span>
         </div>
         <svg width={ancho * k} height={34 * k} viewBox={`0 0 ${ancho} 34`} style={{ display: "block", margin: `${-0.13 * tam * k}px auto ${10 * k}px`, overflow: "visible", filter: `drop-shadow(0 ${2 * k}px ${4 * k}px rgba(20,12,8,.45))` }}>

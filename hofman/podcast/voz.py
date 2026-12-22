@@ -265,7 +265,7 @@ def limpiar(x: np.ndarray) -> tuple[np.ndarray, dict]:
     # se normaliza antes para que los umbrales signifiquen lo mismo en cualquier grabación
     pre = -20 - q["voz_db"]
     nf = float(np.clip(q["ruido_db"] + pre, -80, -20))
-    f = (f"volume={pre:.2f}dB,highpass=f=80:poles=2,afftdn=nr={nr:.1f}:nf={nf:.1f}:tn=1,"
+    f = (f"volume={pre:.2f}dB,highpass=f=80:poles=2,afftdn=nr={nr:.1f}:nf={nf:.1f},"      # fijo: con tn=1 el arranque suena sucio y luego se limpia
          "equalizer=f=300:t=q:w=1.1:g=-1.5,equalizer=f=4200:t=q:w=1.0:g=1.5,deesser=i=0.25,"
          "acompressor=threshold=-24dB:ratio=2.5:attack=12:release=180:knee=6")
     y = _ffmpeg(x, f)
