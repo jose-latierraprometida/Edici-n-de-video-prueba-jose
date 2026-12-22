@@ -493,9 +493,14 @@ def _titulos_detras(video, d, plan, info, a, encuadres, luts) -> list[dict]:
                         + "," + filtro_encuadre(encuadres[k]) + (",scale=540:960" if a.borrador else ""),
                         str(foto)], check=True)
         color = letra.get("detras_color") or dt.color_legible(foto, colores, (0, int(0.08 * h), w, max(techo, int(0.3 * h))))
-        png = dt.dibujar(x["renglones"], fuente, w, h, color, techo, d / f"detras_{n}.png",
-                         letra.get("detras_ancho"), letra.get("detras_espacio"),
-                         letra.get("detras_asoma", 0.35), letra.get("detras_junta", 0.10))
+        if letra.get("detras_js"):               # letra propia de la marca, dibujada por su .js (en fuentes/)
+            png = dt.dibujar_js(x["renglones"], marca.carpeta / "fuentes" / letra["detras_js"], letra["detras_nombre"], w, h, color, techo,
+                                d / f"detras_{n}.png", letra.get("detras_ancho", 0.82), letra.get("detras_asoma", 0.35),
+                                letra.get("detras_junta", 0.35), letra.get("detras_opciones"))
+        else:
+            png = dt.dibujar(x["renglones"], fuente, w, h, color, techo, d / f"detras_{n}.png",
+                             letra.get("detras_ancho"), letra.get("detras_espacio"),
+                             letra.get("detras_asoma", 0.35), letra.get("detras_junta", 0.10))
         print(f"Título detrás: «{' / '.join(x['renglones'])}» de {x['inicio']:.2f} a {x['fin']:.2f} s, "
               f"color {color}, cabeza en la fila {techo}")
         out.append({**x, "png": png, "inicio": local0, "fin": local1, "mascara": m,

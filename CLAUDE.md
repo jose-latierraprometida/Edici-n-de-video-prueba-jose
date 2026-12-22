@@ -77,7 +77,10 @@ Hofman tiene dos palabras mayores: **ORGÁNICO y CINEMATOGRÁFICO**.
 - `portal.json` en la carpeta del reel: el arco de detrás se vuelve el cierre (`solape`, `medidas`). La toma entera se va en luz poco a poco;
   nunca papel detrás de la persona recortada: se ve pegada (Jose lo rechazó).
 - `piel.cube` en la carpeta del reel: corrige la piel de esa persona encima del look (el `old-money` la deja verdosa: medir el tono).
+  Medir por zonas (frente, mejillas, mentón, cuello): el promedio de la cara escondió una frente y un cuello verdosos (tono 58-61; pareja: 48-52).
 - Letra del título de detrás: `[tipografia] detras`, `detras_peso`, `detras_color` en la marca; con listas, una letra por renglón (`detras_ancho`, `detras_espacio`, `detras_asoma`, `detras_junta`).
+- **Coloreando Corazones titula con Raíz**, su letra propia (`detras_js`, `detras_nombre`; `detras.dibujar_js`): solo MAYÚSCULAS y textos cortos.
+  El `.js` va en `fuentes/` (repositorio coloreando-corazones, `tipografia/lettering.js`). Minúsculas y textos largos: Google Sans.
 - `hofman/sonido/escritura.py`: roce de lápiz por letra, con grabación real de papel.
 - **Criterio con el tiempo en pantalla:** la palabra con fuerza («heridas») se queda; un «y», «que» o «para» nunca ocupa solo la pantalla
   ni cierra un renglón. Leer la lista de subtítulos con sus tiempos antes de armar.

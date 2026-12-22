@@ -7,13 +7,14 @@ look = "old-money"
 titulos = "Google Sans"   # pedido de Jose (17-dic-2026), antes Playfair Display
 cuerpo = "Google Sans"
 acento = "Pinyon Script"
-detras = ["Pinyon Script", "Google Sans"]   # nombre de la marca detrás de la persona, idea de Jose (21-dic-2026)
-detras_peso = [400, 500]
-detras_ancho = [0.86, 0.74]       # cuánto del cuadro ocupa cada renglón
-detras_espacio = [0, -0.035]      # «Corazones» apenas más cerrado
-detras_asoma = 0.10               # que la cabeza no tape la «z»
-detras_junta = -0.10              # los dos renglones se encajan
-detras_color = "#3A2A20"
+# Raíz, la letra propia de la marca (repositorio coloreando-corazones, tipografia/lettering.js). Solo MAYÚSCULAS y textos cortos.
+detras_js = "raiz.js"             # va en fuentes/, que no se sube
+detras_nombre = "Raiz"
+detras_ancho = 0.82
+detras_asoma = 0.06
+detras_junta = 0.36
+detras_opciones = { weight = 17, edge = 0.10, wobble = 1.1, grain = 0.5 }   # borde limpio, como en el cierre del retiro
+detras_color = "#2B2420"          # tinta café de la marca
 
 [colores]
 marfil = "#F3EFE6"
@@ -33,7 +34,7 @@ acento_escala = 3.1   # Pinyon Script es fina: más grande para que se lea
 animacion = "cine"    # cada palabra sube cuando se dice; las frases clave se escriben grandes
 max_palabras = 4
 max_letras = 22
-trazo = "#C9714F"     # terracota del cierre del retiro
+trazo = "#C9714F"     # terracota del cierre del retiro (sobre papel, el oficial es #9B5137)
 
 # Tarjeta final por defecto (cada reel puede tener su propio cierre.txt)
 [cierre]

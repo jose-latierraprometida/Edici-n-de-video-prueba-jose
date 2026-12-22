@@ -98,8 +98,14 @@ def dibujar(renglones: list[str], fuente, w: int, h: int, color: str, techo: int
     else:
         tams = [int(200 * ANCHO_UTIL * w / max(tinta(r, f, 200, e).width for r, f, e in zip(renglones, fuentes, esp)))] * n
     lineas = [tinta(r, f, t, e) for r, f, t, e in zip(renglones, fuentes, tams, esp)]
+    return _apoyar(lineas, w, h, color, techo, salida, asoma, junta)
+
+
+def _apoyar(lineas, w: int, h: int, color: str, techo: int, salida: Path, asoma: float, junta: float) -> Path:
+    """Centra los renglones ya dibujados (en gris: su tinta) y los apoya apenas detrás de la cabeza."""
+    from PIL import Image
     inter = int(lineas[-1].height * junta)
-    bloque = sum(x.height for x in lineas) + (n - 1) * inter
+    bloque = sum(x.height for x in lineas) + (len(lineas) - 1) * inter
     # el último renglón entra un poco detrás de la cabeza; nunca dentro de la zona de la interfaz
     y = max(int(MARGEN_SUP * h), min(techo + int(asoma * lineas[-1].height) - bloque, int(0.18 * h)))
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -108,6 +114,43 @@ def dibujar(renglones: list[str], fuente, w: int, h: int, color: str, techo: int
         y += x.height + inter
     img.save(salida)
     return salida
+
+
+def navegador() -> str | None:
+    """El navegador sin ventana que trae Remotion."""
+    from .subtitulos import _navegador
+    base = Path(__file__).resolve().parents[2] / "remotion" / "node_modules" / ".remotion"
+    return _navegador() or next((str(p) for p in sorted(base.rglob("chrome-headless-shell")) if p.is_file()), None)
+
+
+def dibujar_js(renglones: list[str], js: Path, nombre: str, w: int, h: int, color: str, techo: int, salida: Path,
+               ancho: float = 0.82, asoma: float = 0.35, junta: float = 0.35, opciones: dict | None = None) -> Path:
+    """Letra propia de una marca que no es fuente instalable: un .js con `draw<nombre>` y `measure<nombre>` que la
+    dibuja en SVG. Todos los renglones van a la misma altura, en mayúsculas; el más largo ocupa `ancho` del cuadro."""
+    import json
+    import subprocess
+    import tempfile
+
+    from PIL import Image
+    textos, alto = [r.upper() for r in renglones], int(w * 0.5)
+    pagina = f"""<!doctype html><meta charset=utf-8><style>*{{margin:0}}svg{{display:block}}</style><body><script>
+{js.read_text(encoding="utf-8")}
+</script><script>
+const T={json.dumps(textos)}, O={json.dumps(opciones or {})}, W={w}, H={alto};
+const cap=100*{ancho}*W/Math.max(...T.map(t=>measure{nombre}(t,{{...O,cap:100}})));
+T.forEach((t,i)=>{{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('width',W);s.setAttribute('height',H);
+document.body.appendChild(s);draw{nombre}(s,t,{{...O,x:W/2,y:H/2+cap/2,cap,color:'#000',align:'center',seed:7+i}});}});
+</script>"""
+    with tempfile.TemporaryDirectory() as t:
+        html, png = Path(t) / "l.html", Path(t) / "l.png"
+        html.write_text(pagina, encoding="utf-8")
+        subprocess.run([navegador(), "--headless", "--disable-gpu", "--hide-scrollbars", "--default-background-color=00000000", "--force-device-scale-factor=2",
+                        f"--window-size={w},{alto * len(textos)}", f"--screenshot={png}", html.as_uri()],
+                       check=True, capture_output=True, timeout=60)
+        tinta = Image.open(png).convert("RGBA").getchannel("A").resize((w, alto * len(textos)), Image.LANCZOS)   # al doble y reducida: borde limpio
+    lineas = [tinta.crop((0, i * alto, w, (i + 1) * alto)) for i in range(len(textos))]
+    lineas = [x.crop(x.point(lambda v: 255 * (v > 40)).getbbox()) for x in lineas]
+    return _apoyar(lineas, w, h, color, techo, salida, asoma, junta)
 
 
 def techo_persona(mascara: Path, desde: float, dur: float, filtro: str, w: int, h: int) -> int:

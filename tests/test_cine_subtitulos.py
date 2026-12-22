@@ -92,3 +92,18 @@ def test_titulo_con_una_letra_por_renglon(tmp_path):
     p = detras.dibujar(["Uno", "Dos"], [f, f], 540, 960, "#000000", 400, tmp_path / "t.png", [.8, .5], [0, -.03])
     a, _, b, _ = Image.open(p).getbbox()
     assert abs((b - a) - .8 * 540) < 12
+
+
+def test_letra_propia_dibujada_por_su_js(tmp_path):
+    import pytest
+    from PIL import Image
+    if not detras.navegador():
+        pytest.skip("sin navegador")
+    js = tmp_path / "x.js"
+    js.write_text("""window.measureX=(t,o)=>t.length*o.cap;
+window.drawX=(s,t,o)=>{const r=document.createElementNS('http://www.w3.org/2000/svg','rect'),w=t.length*o.cap;
+for(const [k,v] of Object.entries({x:o.x-w/2,y:o.y-o.cap,width:w,height:o.cap,fill:o.color}))r.setAttribute(k,v);s.appendChild(r);}""")
+    p = detras.dibujar_js(["abcd", "ab"], js, "X", 540, 960, "#2B2420", 500, tmp_path / "t.png", 0.8, 0.1, 0.3)
+    im = Image.open(p)
+    a, _, b, _ = im.getbbox()
+    assert im.size == (540, 960) and abs((b - a) - .8 * 540) < 4 and im.getpixel((270, im.getbbox()[1] + 20))[:3] == (0x2B, 0x24, 0x20)
