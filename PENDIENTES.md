@@ -73,7 +73,7 @@ Reglas de edición de Jose: ver `CLAUDE.md` (ORGÁNICO y CINEMATOGRÁFICO).
 
 ## Hecho el 17 dic 2026
 - Google Sans en Coloreando Corazones; música a -20 dBFS con entrada suave y compresión suave.
-- Zooms anclados a la cara: A cúspide y B impacto (`zooms.txt`); «respira» apagado (se vio movido).
+- Zooms anclados a la cara: solo «zoom fuerte» y «zoom suave» (`zooms.txt`).
 - Cortes orgánicos y control antes de entregar (`hofman/reels/control.py`).
 - Sin desenfoque de fondo ni efectos de sonido por defecto.
 - Títulos detrás de la persona (`detras.txt`, `hofman/reels/detras.py`).

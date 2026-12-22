@@ -1,16 +1,15 @@
-"""Encuadre vertical 9:16: sigue la cara, con tres tipos de zoom (reglas de Jose, 17-dic-2026).
+"""Encuadre vertical 9:16: sigue la cara, con los dos zooms de Hofman (nombres de Jose, 22-dic-2026).
 
-  A · cúspide  golpe rápido: sube en 0,47 s hasta 1,3 (curva suave) desde la palabra y se queda
-               hasta el corte. Para los momentos de mayor punch.
-  B · impacto  golpe lento de cine: 1,2 s hasta 1,2 (curva cine). Impacto secundario.
-  C · respira  zoom in y zoom out muy lentos durante todo el reel (1,0 a 1,1 en ciclos de 16 s),
-               continuo a través de los cortes. A y B se multiplican encima.
+  zoom fuerte  de general a cercano (hasta 1,43) en 3,6 s, curva cine: arranca y frena suave.
+               Solo en las frases con más peso.
+  zoom suave   zoom in y zoom out muy lentos todo el reel (1,0 a 1,05, 12 s de ida y 12 de vuelta),
+               continuo a través de los cortes. El fuerte se multiplica encima.
 Siempre anclados en la cara: ese punto queda quieto y el resto se acerca, como un lente.
 
 zooms.txt en la carpeta del reel, una línea por zoom:
-  cuspide: sanación
-  impacto: en paz
-  respira 1.1x 16s        (apagado por defecto: Jose lo vio movido)
+  fuerte: sanación
+  suave no                (el suave va siempre; así se apaga en un reel)
+Los nombres viejos («cuspide», «impacto») hacen un zoom fuerte, y «respira» es el suave.
 También «golpe»/«empuje» con opciones («golpe 0.8s 1.2x cine: frase»).
 Los golpes llegan hasta 1,5 con video 4K y 1,3 con menos resolución, para que no se vea borroso.
 `punch` (opcional, --punch 1.15) alterna un zoom fijo por tramo, sin animación.
@@ -26,10 +25,9 @@ PELO = 0.95         # del centro de la cara al borde del pelo, en altos de cara
 AIRE = 0.13         # parte del cuadro que queda por encima del pelo
 GOLPE = 0.467      # segundos que tarda en subir un zoom de golpe (medido en CapCut)
 TIPOS = {  # alias de zooms.txt -> evento
-    "cuspide": {"tipo": "golpe", "dur": GOLPE, "zoom": 1.3, "curva": "suave"},
-    "impacto": {"tipo": "golpe", "dur": 1.2, "zoom": 1.2, "curva": "cine"},
+    n: {"tipo": "golpe", "dur": 3.6, "zoom": 1.43, "curva": "cine"} for n in ("fuerte", "cuspide", "impacto")
 }
-RESPIRA = {"zoom": 1.1, "periodo": 16.0}
+RESPIRA = {"zoom": 1.05, "periodo": 24.0}  # zoom suave (con 1,1 en 16 s Jose lo vio movido)
 
 
 @dataclass
@@ -258,7 +256,7 @@ def leer_zooms(ruta) -> list[dict]:
         cabeza, _, frase = l.partition(":")
         partes = (cabeza if frase or ":" in l else l).split()
         tipo = partes[0].lower() if partes else ""
-        if tipo == "respira":
+        if tipo in ("suave", "respira"):
             z = {"tipo": "respira"}
             for x in partes[1:]:
                 x = x.lower()
@@ -313,14 +311,16 @@ def ubicar_zooms(zooms: list[dict], palabras: list[dict], tramos: list[dict], zo
         k = max(j for j, a in enumerate(inicios) if a <= t0 + 1e-6)
         ev = {"tipo": z["tipo"], "t": round(t0 - inicios[k], 3), "zoom": min(z.get("zoom", zoom), zoom)}
         ev.update({c: z[c] for c in ("dur", "curva", "alias") if c in z})
+        largo = tramos[k]["fin"] - tramos[k]["inicio"]
+        if ev.get("dur", 0) > largo - ev["t"]:  # que alcance a frenar antes del corte: empieza un poco antes
+            ev["t"], ev["dur"] = round(max(0.0, largo - ev["dur"]), 3), round(min(ev["dur"], largo), 3)
         eventos[k] = ev
     return eventos
 
 
 def respira_de(zooms: list[dict]) -> dict | None:
-    """Ajustes de «respira» según zooms.txt. Apagado por defecto: en la prueba del 17-dic-2026
-    Jose lo vio movido. Se enciende con una línea «respira» en zooms.txt."""
-    r = None
+    """Zoom suave: va siempre (Jose, 22-dic-2026). «suave no» en zooms.txt lo apaga en ese reel."""
+    r = dict(RESPIRA)
     for z in zooms:
         if z["tipo"] == "respira":
             if z.get("no"):

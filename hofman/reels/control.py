@@ -80,8 +80,6 @@ def revisar_render(opciones: dict) -> list[str]:
         avisos.append("Lleva efectos de sonido sintéticos: Jose pidió solo música.")
     if opciones.get("desenfoque"):
         avisos.append("Lleva desenfoque de fondo: Jose lo descartó (grabará en modo cine).")
-    if opciones.get("respira"):
-        avisos.append("Lleva «respira»: en la prueba se vio movido.")
     if opciones.get("punch", 1.0) != 1.0:
         avisos.append("Lleva zoom en cada corte (--punch): se veía como cámara temblando.")
     return avisos

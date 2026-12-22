@@ -343,7 +343,7 @@ def cmd_reel_render(a):
         zooms = leer_zooms(d / "zooms.txt")
         respira = respira_de(zooms)
         if respira:
-            print(f"Respira: zoom lento 1,0-{respira['zoom']} en ciclos de {respira['periodo']:.0f} s")
+            print(f"Zoom suave: lento, 1,0-{respira['zoom']} en ciclos de {respira['periodo']:.0f} s")
         if any(z["tipo"] != "respira" for z in zooms):
             from .reels.subtitulos import palabras_en_salida
             trans = json.loads((d / "transcripcion.json").read_text(encoding="utf-8"))

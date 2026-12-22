@@ -15,8 +15,9 @@ Hofman tiene dos palabras mayores: **ORGÁNICO y CINEMATOGRÁFICO**.
 - **Inicio:** el reel arranca con la voz. Nada de segundos muertos ni la persona mirando al camarógrafo.
   No confiar en palabras de Whisper sin voz real (inventó un «la» sobre ruido).
 - **Guion:** revisar que cada frase quede completa y con sus conectores («con», «yo me siento muy»…).
-- **Zooms:** siempre anclados a la cara. Nunca zoom en cada corte. A cúspide (golpe 0,47 s→1,3),
-  B impacto (1,2 s→1,2, curva cine). «Respira» apagado: se vio movido.
+- **Zooms: solo hay dos** (nombres de Jose, 22 dic 2026; vigentes por ahora, reemplazan a cúspide, impacto y respira). Siempre anclados a la cara:
+  **zoom fuerte** = de plano general a cercano (1,43x) en 3,6 s, curva cine (arranca y frena suave), solo en las frases con más peso;
+  **zoom suave** = toda la toma se acerca o se aleja muy lento, 4 a 6 % de principio a fin, casi sin notarse. Nada de golpes ni saltos.
 - **Sonido:** música suave con entrada suave, también en los reels del podcast (`--musica`). Sin efectos sintéticos.
 - **Nunca recortar a nadie:** cabeza completa y rostro centrado, contando franjas negras y zoom; si hay dos personas, entran las dos.
   En vertical, poco aire encima del pelo; si la persona se mueve, el encuadre la acompaña despacio (`vista.encuadrar`, `vista.vertical`).
@@ -144,6 +145,8 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - Para que parezca cámara de cine: los blancos llegan a un blanco cálido (un tope los deja grises), sin sombras fuertes sobre el pasto, hojas con menos
   filo pero enfocadas, grano fino y un halo cálido mínimo. Revisar si el LOG quemó la luz: lo quemado no se recupera, y se le dice a Jose.
 - Todo el color se hace desde la toma original en un solo paso. Los trabajos largos se guardan por plano: si se apaga el Mac, siguen donde iban.
+- Medir la luz del fondo a lo largo de CADA toma: si la cámara iba con exposición automática, la luz sube y baja sola; compensarla cuadro por cuadro.
+- Pocos saltos de encuadre. No estirar la toma: el plano más cercano, nunca menos ancho que la salida en 1080p.
 
 ## Qué es de todos y qué es de cada marca
 - **De todos (este archivo):** cómo se corta, se encuadra, se limpia la voz, se igualan las pieles, se mezcla, se dan los tiempos y se revisa.

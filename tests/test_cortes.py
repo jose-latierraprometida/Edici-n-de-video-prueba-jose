@@ -132,19 +132,19 @@ def test_palabra_corta_real_no_es_tartamudeo():
     assert textos(planificar(ws)) == "si uno ama realmente a alguien"
 
 
-def test_zooms_cuspide_impacto_y_respira(tmp_path):
+def test_zooms_solo_fuerte_y_suave(tmp_path):
     from hofman.reels.encuadre import leer_zooms, respira_de, ubicar_zooms, expresion_zoom, filtro_encuadre
-    (tmp_path / "zooms.txt").write_text("cuspide: hola mundo\nimpacto: adiós\nrespira 1.08x 20s\n", encoding="utf-8")
+    (tmp_path / "zooms.txt").write_text("fuerte: hola mundo\nimpacto: adiós\nsuave 1.04x 20s\n", encoding="utf-8")
     zs = leer_zooms(tmp_path / "zooms.txt")
-    assert respira_de(zs) == {"zoom": 1.08, "periodo": 20.0}
+    assert respira_de(zs) == {"zoom": 1.04, "periodo": 20.0}
     assert respira_de([{"tipo": "respira", "no": True}]) is None
-    assert respira_de([]) is None  # apagado por defecto
+    assert respira_de([]) == {"zoom": 1.05, "periodo": 24.0}  # el suave va siempre
     palabras = [{"texto": "hola", "inicio": 0.5, "fin": 0.8}, {"texto": "mundo", "inicio": 0.8, "fin": 1.2},
                 {"texto": "adiós", "inicio": 2.6, "fin": 3.0}]
-    tramos = [{"inicio": 10, "fin": 12}, {"inicio": 20, "fin": 22}]
-    ev = ubicar_zooms(zs, palabras, tramos, 1.3)
-    assert ev[0]["dur"] == 0.467 and ev[0]["zoom"] == 1.3 and ev[0]["t"] == 0.5
-    assert ev[1]["dur"] == 1.2 and ev[1]["zoom"] == 1.2 and ev[1]["curva"] == "cine" and ev[1]["t"] == 0.6
+    tramos = [{"inicio": 10, "fin": 12}, {"inicio": 20, "fin": 25}]
+    ev = ubicar_zooms(zs, palabras, tramos, 1.5)
+    assert ev[0]["dur"] == 2 and ev[0]["zoom"] == 1.43 and ev[0]["t"] == 0  # toma corta: usa toda la toma
+    assert ev[1]["dur"] == 3.6 and ev[1]["zoom"] == 1.43 and ev[1]["curva"] == "cine" and ev[1]["t"] == 0.6
     # respira usa el tiempo del reel: el segundo tramo continúa la fase donde quedó el primero
     e = {"duracion": 2, "fps": 30, "foco": (0.5, 0.4), "t_salida": 2.0, "respira": {"zoom": 1.1, "periodo": 16}}
     assert "cos(2*PI*(2.000+(in/30))/16.000)" in expresion_zoom(e)["x0"]
@@ -159,7 +159,7 @@ def test_control_avisa_errores_ya_senalados():
     av = " ".join(revisar_plan(plan))
     assert "muy corto" in av and "no ahorra tiempo" in av and "mismo pedazo" in av
     assert revisar_render({"efectos": False, "desenfoque": False, "punch": 1.0}) == []
-    assert len(revisar_render({"efectos": True, "desenfoque": True, "punch": 1.15, "respira": True})) == 4
+    assert len(revisar_render({"efectos": True, "desenfoque": True, "punch": 1.15})) == 3
 
 
 def test_cortes_organicos_no_cortan_pausas_normales():
