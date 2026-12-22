@@ -50,9 +50,9 @@ def parejo(x: np.ndarray, veces: float = 1.6, tramo: float = .12) -> np.ndarray:
     return x * np.convolve(g, np.ones(k) / k, "same")[:, None]
 
 
-def ambiente(dur: float, nivel: float = -40, grabacion: Path = JARDIN, graves: int = 1700, agudos: int = 9000,
+def ambiente(dur: float, nivel: float = -46, grabacion: Path = JARDIN, graves: int = 1700, agudos: int = 9000,
              entra: float = 2.0, sale: float = 2.0) -> np.ndarray:
-    """Estéreo. `nivel` en dB (RMS): con la voz a -16, -40 se nota en las pausas y no la estorba."""
+    """Estéreo. `nivel` en dB (RMS): con la voz a -16, -46 se nota en las pausas y no la estorba."""
     f = f"highpass=f={graves}:p=2,highpass=f={graves}:p=2,lowpass=f={agudos},afftdn=nr=20:nf=-38,adeclick"
     x = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(grabacion), "-af", f, "-ac", "2", "-ar", str(SR), "-f", "f32le", "-"],
                                      capture_output=True, check=True).stdout, np.float32).reshape(-1, 2).astype(float)
