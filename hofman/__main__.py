@@ -297,6 +297,11 @@ def _revisar_musica(a, dur: float):
                   "Hofman la repetirá empatando en un compás.")
 
 
+def _ritmo(fps: float | None) -> float:
+    """Todo reel sale a 30 cuadros por segundo o menos. Una toma a 60 (o irregular, 52) se iba a tirones y descuadraba arco y cinta."""
+    return 30.0 if not fps or fps > 31 else fps
+
+
 def cmd_reel_render(a):
     from .medios import exigir, tamano
     from .reels.render import renderizar_plan
@@ -317,6 +322,7 @@ def cmd_reel_render(a):
     _revisar_musica(a, sum(t["fin"] - t["inicio"] for t in plan["tramos"]) + (a.cierre or 0))
     look = cargar_look(a.look, a)
     info, luts = preparar(video, a, look)
+    info["video"]["fps"] = _ritmo(info["video"].get("fps"))
     if (d / "piel.cube").exists():                       # corrección de la piel de esta persona, encima del look
         luts = [*luts, d / "piel.cube"]
     encuadres = None
@@ -515,7 +521,12 @@ def _titulos_detras(video, d, plan, info, a, encuadres, luts) -> list[dict]:
         m = persona(video, info, t["inicio"] - 0.5, t["fin"] + 0.5, d / f"persona_{t['inicio']:.2f}_v2.mkv")
         portal = _portal(d)
         arco = {"medidas": portal["medidas"]} if portal else {}
-        capa = dibujar("Arco", {"desde": round((x["inicio"] - x["desde_tramo"]) * fps), **simbolo, **arco},
+        from .color.proceso import cadena_color
+        foto = d / "arco_fondo.png"
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{t['inicio'] + x['inicio'] - x['desde_tramo'] + 0.3:.3f}",
+                        "-i", str(video), "-frames:v", "1", "-vf", cadena_color(luts, info["video"].get("matriz"), info["video"].get("rango"))
+                        + "," + filtro_encuadre(encuadres[x["tramo"]]), str(foto)], check=True)
+        capa = dibujar("Arco", {"desde": round((x["inicio"] - x["desde_tramo"]) * fps), **dt.tinta_de_arco(simbolo, foto), **arco},
                        round((t["fin"] - t["inicio"]) * fps), d / "arco.mov", alfa=True, publico=publico_minimo([]))
         out.append({**x, "png": capa, "indices": [], "inicio": 0.0, "fin": t["fin"] - t["inicio"], "corte": True,
                     "mascara": m, "mascara_desde": t["inicio"] - 0.5})

@@ -6,7 +6,7 @@ import { CINE, va } from "../piezas/comun";
 export type Medidas = { x0: number; x1: number; tope: number; base: number; sol: number };
 const DE_FABRICA: Medidas = { x0: 118, x1: 962, tope: 268, base: 1920, sol: 392 };
 
-export const Arco: React.FC<{ desde: number; tinta: string; acento: string; medidas?: Medidas }> = ({ desde, tinta, acento, medidas }) => {
+export const Arco: React.FC<{ desde: number; tinta: string; acento: string; medidas?: Medidas; clara?: boolean }> = ({ desde, tinta, acento, medidas, clara }) => {
   const { fps, width } = useVideoConfig();
   const s = (useCurrentFrame() - desde) / fps;
   if (s < 0) return <AbsoluteFill />;
@@ -16,7 +16,7 @@ export const Arco: React.FC<{ desde: number; tinta: string; acento: string; medi
   return (
     <AbsoluteFill>
       <svg width="100%" height="100%" viewBox="0 0 1080 1920">
-        <g style={{ filter: `drop-shadow(0 0 ${10 * width / 1080}px rgba(255,250,240,.55))` }}>
+        <g style={{ filter: `drop-shadow(0 0 ${10 * width / 1080}px ${clara ? "rgba(20,14,8,.6)" : "rgba(255,250,240,.55)"})` }}>
           <g fill="none" stroke={tinta} strokeLinecap="round">
             <path d={arco(1.5)} strokeWidth={4.6} {...traza(0, 1.7)} />
             <path d={arco(19)} strokeWidth={2.6} {...traza(0.18, 1.85)} />

@@ -53,11 +53,15 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - La palabra con fuerza se queda; un «y» o un «que» nunca se queda solo. Cada subtítulo sale cuando la palabra suena de verdad.
 - Ningún texto pasa volando: menos de 0,3 s se une al de al lado (`subtitulos._sin_fugaces`).
 - Una letra del título que cae sobre algo oscuro pasa al color claro (`detras_claro` en la marca).
+- El arco se aclara solo sobre fondos oscuros (`tinta_clara` en `[arco]`); comprobar que se VEA en el cuadro final.
 - Títulos grandes detrás de la persona: se leen completos. Probar la letra en imagen quieta antes de armar.
 **Color**
 - Medir la piel por zonas (frente, mejillas, mentón, cuello) y mirarla ampliada: ni verdosa, ni amarilla, ni roja, ni pálida. Cambios sutiles.
 - Un ajuste fijo por persona, nunca uno distinto por plano. Intro, piezas animadas y episodio, con el mismo color (`<Img>` y filtros de Remotion
   pueden cambiarlo: comparar un cuadro antes y después).
+**Ritmo**
+- Todo reel sale a 30 cuadros por segundo. Una toma a 60 o irregular se pasa a 30 ANTES del encuadre y las máscaras (`__main__._ritmo`): si no,
+  sale a tirones, la cinta corre al doble y el arco llega tarde.
 **Imagen y diseño**
 - Transiciones: la imagen entera se transforma; nada de persona recortada y pegada sobre un papel.
 - El concepto gráfico de una marca no se usa en otra. La calidad de diagramación sí es común.

@@ -97,14 +97,14 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
             if not x["corte"] and not anima:
                 fades += f",fade=t=out:st={x['fin'] - SALE:.3f}:d={SALE}:alpha=1"
             # fondo → título → persona (la misma imagen, recortada con su máscara) encima
-            partes.append(f"[{i}:v]setpts=PTS-STARTPTS,{color}{extra},format=yuv444p10le,split=2[vb{i}][vp{i}]")
+            partes.append(f"[{i}:v]setpts=PTS-STARTPTS,fps={ritmo},{color}{extra},format=yuv444p10le,split=2[vb{i}][vp{i}]")
             partes.append(f"[{x['_png']}:v]format=yuva444p10le,{fades}[ti{i}]")
             partes.append(f"[vb{i}][ti{i}]overlay=0:0:format=yuv444p10[vbt{i}]")
-            partes.append(f"[{x['_masc']}:v]setpts=PTS-STARTPTS,scale={sw}:{sh},format=gray{extra}[pm{i}]")
+            partes.append(f"[{x['_masc']}:v]setpts=PTS-STARTPTS,fps={ritmo},scale={sw}:{sh},format=gray{extra}[pm{i}]")
             partes.append(f"[vp{i}][pm{i}]alphamerge[pa{i}]")
             partes.append(f"[vbt{i}][pa{i}]overlay=0:0:format=yuv444p10,fps={ritmo},trim=duration={d:.3f},setpts=PTS-STARTPTS[vt{i}]")
         else:
-            partes.append(f"[{i}:v]setpts=PTS-STARTPTS,{color}{extra},fps={ritmo}[vt{i}]")
+            partes.append(f"[{i}:v]setpts=PTS-STARTPTS,fps={ritmo},{color}{extra},fps={ritmo}[vt{i}]")
         if t.get("archivo"):
             partes.append(f"[{i}:a]asetpts=PTS-STARTPTS[at{i}]")
             continue
@@ -115,7 +115,7 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
         partes.append(f"[{i}:a]asetpts=PTS-STARTPTS,{voz + ',' if voz else ''}"
                       f"{t['limpia'] + ',' if t.get('limpia') else ''}{ratos}afade=t=in:d={FUNDIDO},afade=t=out:st={max(d - FUNDIDO, 0):.3f}:d={FUNDIDO}[at{i}]")
         if usar_mascara:
-            partes.append(f"[{base_m + i}:v]setpts=PTS-STARTPTS,format=yuv444p,scale={sw}:{sh}{extra}[mt{i}]")
+            partes.append(f"[{base_m + i}:v]setpts=PTS-STARTPTS,fps={ritmo},format=yuv444p,scale={sw}:{sh}{extra}[mt{i}]")
     partes.append("".join(f"[vt{i}][at{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=1[vc][ac]")
     idx_mascara = base_m if usar_mascara else None
     if idx_mascara is not None:

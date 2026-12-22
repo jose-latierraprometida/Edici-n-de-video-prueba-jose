@@ -248,7 +248,7 @@ def _fuente_modelos(video: Path, mw: int, mh: int, fps: float, cada: int, suaviz
 
     def fuente(a: int, b: int):
         lector = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-ss", f"{a / fps:.4f}", "-i", str(video),
-                                   "-frames:v", str(b - a), "-vf", f"scale={mw}:{mh}",
+                                   "-frames:v", str(b - a), "-vf", f"fps={fps},scale={mw}:{mh}",
                                    "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], stdout=subprocess.PIPE)
         previo_p = previo_f = prof_suave = None
         # un segmentador por tramo: sus marcas de tiempo deben crecer y el suavizado no cruza cortes

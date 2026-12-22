@@ -27,6 +27,7 @@ durazno = "#F6D9A8"       # crema cálido (Hofman busca el acento claro con este
 [arco]                    # símbolo exclusivo de esta marca: sin esta sección, `arco:` en detras.txt no se dibuja
 tinta = "#3A2A20"
 acento = "#A3553A"
+tinta_clara = "#F7EFDD"   # sobre fondos oscuros; al abrirse el papel se vuelve tinta
 
 [subtitulos]
 estilo = "old-money"   # estilos/old-money.toml; lo de abajo lo ajusta para la marca

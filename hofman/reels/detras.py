@@ -36,7 +36,7 @@ def arco_de(marca: dict, arcos: list[str]) -> dict:
     """Los colores del arco están en la marca que lo tiene como símbolo. A otra marca no se le presta."""
     if arcos and not marca.get("arco"):
         raise SystemExit(f"El arco con sol es un símbolo propio de otra marca: {marca.get('nombre', 'este proyecto')} no lo tiene en marca.toml ([arco]).")
-    return {k: marca["arco"][k] for k in ("tinta", "acento")} if arcos else {}
+    return {k: marca["arco"][k] for k in ("tinta", "acento", "tinta_clara") if k in marca["arco"]} if arcos else {}
 
 
 def leer_arcos(ruta: Path) -> list[str]:
@@ -208,7 +208,7 @@ def color_legible(video_png: Path, colores: dict, zona: tuple[int, int, int, int
     return mejor
 
 
-def aclarar(titulo_png: Path, fondo_png: Path, claro: str, umbral: float = 0.46) -> int:
+def aclarar(titulo_png: Path, fondo_png: Path, claro: str, umbral: float = 0.55) -> int:
     """Cada letra que cae sobre algo oscuro (un árbol, una pared) pasa a `claro`, entera, para que el título se lea completo.
     Devuelve cuántas cambió."""
     import cv2
@@ -230,6 +230,18 @@ def aclarar(titulo_png: Path, fondo_png: Path, claro: str, umbral: float = 0.46)
             cambia += 1
     Image.fromarray(t).save(titulo_png)
     return cambia
+
+
+def tinta_de_arco(simbolo: dict, fondo_png: Path, umbral: float = 0.5) -> dict:
+    """El arco oscuro no se ve sobre árboles: si donde pasa la línea está oscuro, se dibuja con `tinta_clara`."""
+    from PIL import Image
+    s = dict(simbolo)
+    clara = s.pop("tinta_clara", None)
+    f = np.asarray(Image.open(fondo_png).convert("L").resize((1080, 1920)), np.float32) / 255
+    linea = np.concatenate([f[300:950, 90:180].ravel(), f[300:950, 900:990].ravel(), f[190:300, 300:780].ravel()])
+    if clara and np.median(linea) < umbral:
+        s["tinta"], s["clara"] = clara, True
+    return s
 
 
 def quitar_de_subtitulos(palabras: list[dict], titulos: list[dict]) -> list[dict]:
