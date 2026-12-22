@@ -33,7 +33,7 @@ CINTA = D / "cinta.png" if (D / "cinta.png").exists() else H / "cinta.png"      
 
 # ---- la partitura: el compás se estira un poco para que el cierre entre justo en su acorde
 R = random.Random(SEM); T0 = .35
-cuerpo = O - 2 - T0; nB = max(6, round(cuerpo / 3.554)); c = cuerpo / nB; b = c / 4
+cuerpo = O - 2 - T0; nB = max(3, round(cuerpo / 3.554)); c = cuerpo / nB; b = c / 4
 FORMAS = [["D", "G", "D", "Asus", "Bm", "G", "Dfa", "A", "Bm", "G", "D", "Asus", "G", "D"],
           ["D", "Dfa", "G", "D", "Bm", "A", "G", "Asus", "D", "Dfa", "G", "Bm", "G", "A"],
           ["D", "Asus", "Bm", "G", "Dfa", "G", "D", "A", "Bm", "Dfa", "G", "D", "G", "Asus"],
@@ -125,7 +125,7 @@ lap = reverb(trazos([(a, *v, fz.get(a, 1)) for a, v in E.items()], DUR, roce, se
 aves = ambiente(DUR, -46)[:n] * np.interp(t, [O, O + 2], [1, .6])[:, None]; e = e * fin; e[: len(aves)] += aves / .8
 guardar_wav(m / max(1, np.abs(m).max() / .9), T / "musica.wav"); guardar_wav(e, T / "efectos.wav")
 mezclar(VIDEO, T / "musica.wav", T / "efectos.wav", T / "mezcla.mp4", .6, .8)
-poner(VIDEO, CINTA, Image.open(CINTA).width, D / "final.mp4", T / "mezcla.mp4")
+poner(VIDEO, CINTA, Image.open(CINTA).width, D / "final.mp4", T / "mezcla.mp4", hasta=O + .2)
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(D / "final.mp4"), "-c:v", "h264_videotoolbox", "-b:v", "2800k", "-maxrate", "3300k", "-bufsize", "6000k",
                 "-c:a", "copy", "-movflags", "+faststart", str(D / "celular.mp4")], check=True)
 print(f"listo: {DUR} s, {nB} compases de {c:.2f} s, cierre en {O:.2f}")

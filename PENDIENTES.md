@@ -9,6 +9,14 @@ Reglas de edición de Jose: ver `CLAUDE.md` (ORGÁNICO y CINEMATOGRÁFICO).
 
 ## Hecho: reel de testimonio de Coloreando Corazones, aprobado por Jose el 21 dic 2026 (versión 18)
 
+## En curso: carpeta de testimonios de Coloreando Corazones (22 dic 2026)
+
+- Hechos: 6 de día y 2 de noche (IMG_7765 e IMG_7767, ya en zona segura).
+- Pasar a la zona segura los 6 de día y el aprobado, junto con las correcciones de Jose a cada uno (volver a armar, no solo mover la cinta).
+- Videos de baja calidad (testi 1 y 2, y una selfie): propuesta en foto, el video dentro del arco de la marca. Espera el sí de Jose.
+- Dos entrevistas de la mentoría (Camino del Guía): no llevan cierre ni fecha del retiro; falta que Jose diga cuál cierre va.
+- Los dos cierres del retiro dicen la fecha distinto («26 o 27» y «26 & 27»): lo define Jose.
+
 ## Sigue, en este orden
 
 1. **Intro del episodio 2, voces:** «decido» (segundo 41) no termina. Revisar con espectrograma el final de TODAS las frases del

@@ -19,6 +19,8 @@ from dataclasses import dataclass, asdict
 
 import numpy as np
 
+from .zona import CARA_MAX
+
 SALIDA = (1080, 1920)
 PELO = 0.95         # del centro de la cara al borde del pelo, en altos de cara
 AIRE = 0.13         # parte del cuadro que queda por encima del pelo
@@ -105,7 +107,7 @@ def _cara_principal(muestras, a, b, x_previa: float | None = None):
 def planificar_encuadre(tramos: list[dict], muestras: list[dict], ancho: int, alto: int, *,
                         punch: float = 1.15, altura_ojos: float = 0.40, seguir_umbral: float = 0.10,
                         fps: float = 30.0, eventos: dict | None = None, respira: dict | None = None,
-                        acercar: float = 1.0, abiertos=()) -> list[dict]:
+                        acercar: float = 1.0, abiertos=(), cara_max: float | None = CARA_MAX) -> list[dict]:
     """Un encuadre por tramo. ancho/alto: tamaño del video original (ya rotado).
     eventos: {índice de tramo: {"tipo", "t", "zoom", ...}}; respira: {"zoom", "periodo"} o None."""
     if ancho / alto > 9 / 16:
@@ -126,6 +128,12 @@ def planificar_encuadre(tramos: list[dict], muestras: list[dict], ancho: int, al
             pelo = yc - hc * PELO                             # fila (0-1) donde empieza el pelo
             z *= float(np.clip(pelo / AIRE, 1.0, acercar))
             ojos = min(altura_ojos, AIRE + hc * PELO * alto / (ch0 / z))
+        if caras and cara_max:                                # zona segura: la cinta queda sobre el pelo y los subtítulos bajo el mentón
+            en = [max(m["caras"], key=lambda c: c["h"])["h"] for m in muestras if t["inicio"] <= m["t"] <= t["fin"] and m["caras"]]
+            if en:
+                z = max(1.0, min(z, cara_max * ch0 / (float(np.median(en)) * alto)))
+            if k in abiertos:
+                ojos = max(ojos, 0.47)                        # el título grande va entre la cinta y la cabeza
         cw, ch = _par(cw0 / z), _par(ch0 / z)
         if caras:
             xs = np.array([c[1] for c in caras]) * ancho

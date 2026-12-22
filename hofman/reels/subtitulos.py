@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 from ..proyecto import RAIZ, Proyecto
+from .zona import SUBTITULOS
 
 REMOTION = RAIZ / "remotion"
 
@@ -19,7 +20,7 @@ ESTILOS = RAIZ / "estilos"
 
 ESTILO_BASE = {
     "fuente": "Inter", "peso": 800, "tamano": 88, "color": "#FFFFFF", "color_activo": "#FFD54A",
-    "fondo_activo": "", "borde_color": "#000000", "borde": 0, "sombra": True, "sombra_fuerza": 1.0, "velo": 0.5, "posicion_y": 0.70,
+    "fondo_activo": "", "borde_color": "#000000", "borde": 0, "sombra": True, "sombra_fuerza": 1.0, "velo": 0.5, "posicion_y": SUBTITULOS,
     "mayusculas": False, "animacion": "pop",   # "pop" | "cine" (cada palabra sube cuando se dice) | "ninguna"
     "trazo": "",         # color del trazo a mano bajo los acentos (solo con "cine"); "" = el del acento
     # agrupación

@@ -39,6 +39,8 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
   Leer el aviso de `control.gagueos` (sale en `reel cortes` y al final de `lectura.txt` del podcast) y comprobar con espectrograma.
 - Fondo parejo: si una toma trae más ruido, se limpia esa (`sonido/limpieza.py`, automático en reels). Limpiador fijo, nunca `tn=1`: con él el
   comienzo suena sucio y después se limpia.
+- **Micrófonos invertidos:** a veces los dos canales llegan al revés y al sumarlos la voz se cancela y suena delgada. `aislar.canal_solo` lo detecta
+  y usa uno solo. Voz muy bajita frente al ruido: `aislar(resto=-8)`, porque la limpieza total se come sílabas suaves.
 - **Ruido de micrófono** (retumbe, roces, golpes del segundo micrófono): mirar el espectrograma de CADA canal antes de cortar. Con un micrófono por
   canal, usar solo el limpio (`--canal-voz`). Si ya vienen mezclados, `reel render --aislar` (`sonido/aislar.py`, sin conexión, también para podcast).
   Después: misma transcripción que antes y desfase de 0 ms con los labios. En un reel ya armado, `receta/voz.py` cambia solo la voz.
@@ -57,7 +59,13 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - Ningún texto pasa volando: menos de 0,3 s se une al de al lado (`subtitulos._sin_fugaces`).
 - Una letra del título que cae sobre algo oscuro pasa al color claro (`detras_claro` en la marca).
 - El arco se aclara solo sobre fondos oscuros (`tinta_clara` en `[arco]`); comprobar que se VEA en el cuadro final.
+- De noche, el recorte de la persona confunde un árbol oscuro con el pelo y borra letras del título de detrás: usar palabra acentuada.
 - Títulos grandes detrás de la persona: se leen completos. Probar la letra en imagen quieta antes de armar.
+**Zona segura de Instagram** (pedido de Jose, 22 dic 2026; medidas en `reels/zona.py`, para todo reel de cualquier marca)
+- Textos, cinta y títulos entre 270 y 1248 px de alto y a 65 px de los lados (14 % arriba, 35 % abajo, 6 % a los lados: lo que se pide en pauta).
+  La cinta va en 270, el título de detrás bajo ella y los subtítulos centrados en 0,585. La cara no pasa de 23 % del alto (`cara_max`), para que
+  la cinta quede sobre el pelo y los subtítulos bajo el mentón. Un cierre a pantalla completa puede bajar hasta 1560 (`receta/cierre_zona.py`).
+- Al entrar el cierre, la cinta se va. Comprobar en foto con el recuadro dibujado antes de armar. En los reels de A Solaz, revisar además las animaciones.
 **Color**
 - Medir la piel por zonas (frente, mejillas, mentón, cuello) y mirarla ampliada: ni verdosa, ni amarilla, ni roja, ni pálida. Cambios sutiles.
 - Un ajuste fijo por persona, nunca uno distinto por plano. Intro, piezas animadas y episodio, con el mismo color (`<Img>` y filtros de Remotion
@@ -131,7 +139,7 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - Título de detrás: `[tipografia] detras`, `detras_peso`, `detras_color`, `detras_ancho`, `detras_asoma`, `detras_junta`; con listas, una letra por renglón.
   Si la letra de la marca no es una fuente sino un dibujo: `detras_js` y, para la palabra acentuada, `acento_js`.
 - **Cinta que pasa** (última fecha, cupos): `reels/cinta.py`, `dibujar` y `poner` encima del reel terminado, con el sonido copiado tal cual. Arriba del
-  título (y = 80), 4 px por cuadro; una «o» entre números, pequeña. La fecha debe decir lo mismo que el cierre. Probarla en borrador en Instagram.
+  título (y = 270, zona segura), 4 px por cuadro; una «o» entre números, pequeña. La fecha debe decir lo mismo que el cierre. Probarla en borrador en Instagram.
 - **Sombra de abajo** (`velo`, 0 a 1): difuminada solo desde el borde inferior, sin esquinas y sin llegar a la cara; va debajo de las letras.
 - **Ambiente real** (`sonido/ambiente.py`): muy bajito (-46 dB), solo lo que va con el lugar, sin soplido ni sonidos ásperos que se repiten.
 - Música: `sonido/instrumento.py` toca una partitura con el piano instalado en el Mac. Los efectos, en el acorde que suena. `sonido/escritura.py`: roce de lápiz real.

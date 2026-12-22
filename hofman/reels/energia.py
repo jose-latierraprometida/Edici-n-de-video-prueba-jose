@@ -149,7 +149,11 @@ def filtro_voz(ruta: Path, tramos: list[dict], canal: int | None = None, dos_mic
             return ""
         izq, der = (20 * np.log10(float(np.sqrt((y[:, c] ** 2).mean())) + 1e-7) for c in (0, 1))
         if abs(izq - der) < diferencia_db:
-            return ""
-        canal = 0 if izq > der else 1
+            from ..sonido.aislar import canal_solo
+            canal = canal_solo(y, 16000)        # micrófonos invertidos: en un celular (un parlante) la voz se cancelaría
+            if canal is None:
+                return ""
+        else:
+            canal = 0 if izq > der else 1
     canal = 1 if canal else 0
     return f"pan=stereo|c0=c{canal}|c1=c{canal}"

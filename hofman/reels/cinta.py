@@ -4,6 +4,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from .zona import ARRIBA
+
 
 def dibujar(textos: list[tuple[str, str]], js: Path, nombre: str, fondo: str, adorno: str, alto: int = 78, cap: float = 33,
             opciones: dict | None = None, aire: int = 34):
@@ -42,12 +44,15 @@ def dibujar(textos: list[tuple[str, str]], js: Path, nombre: str, fondo: str, ad
     return im.resize((ancho // e, alto), Image.LANCZOS)
 
 
-def poner(video: Path, cinta: Path, periodo: int, salida: Path, sonido: Path | None = None, y: int = 80, paso: int = 4,
+def poner(video: Path, cinta: Path, periodo: int, salida: Path, sonido: Path | None = None, y: int = ARRIBA, hasta: float | None = None, paso: int = 4,
           calidad: list[str] | None = None) -> Path:
     """La cinta pasa de derecha a izquierda de principio a fin (`paso` px por cuadro). El sonido se copia tal cual."""
+    # `hasta`: segundo en que la cinta se va, desvanecida (el cierre ya trae la fecha)
+    corta = f":enable='lt(t,{hasta + .5:.3f})'" if hasta else ""
+    sale = f",fade=t=out:st={hasta:.3f}:d=0.45:alpha=1" if hasta else ""
     veces = math.ceil(1080 / periodo) + 1
-    f = (f"[1:v]tile={veces}x1:nb_frames={veces},scale=out_color_matrix=bt709:out_range=tv,format=yuva444p10le,loop=-1:1:0,setpts=N/30/TB[c];"
-         f"[0:v][c]overlay=x='-mod(n*{paso},{periodo})':y={y}:shortest=1:format=yuv420p10[v]")
+    f = (f"[1:v]tile={veces}x1:nb_frames={veces},scale=out_color_matrix=bt709:out_range=tv,format=yuva444p10le,loop=-1:1:0,setpts=N/30/TB{sale}[c];"
+         f"[0:v][c]overlay=x='-mod(n*{paso},{periodo})':y={y}:shortest=1{corta}:format=yuv420p10[v]")
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(video), "-loop", "1", "-framerate", "30", "-i", str(cinta),
                     *(["-i", str(sonido)] if sonido else []), "-filter_complex", f, "-map", "[v]", "-map", "2:a" if sonido else "0:a?",
                     *(calidad or ["-c:v", "hevc_videotoolbox", "-profile:v", "main10", "-b:v", "16M", "-tag:v", "hvc1"]),

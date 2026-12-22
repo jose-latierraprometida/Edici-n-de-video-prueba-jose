@@ -19,7 +19,7 @@ secundario = "#FFFFFF"
 # color = "#FFFFFF"
 # color_activo = "#FFD54A"
 # fondo_activo = ""       # p. ej. "#8A1024" para una caja detrás de la palabra activa
-# posicion_y = 0.70       # 0 arriba, 1 abajo
+# posicion_y = 0.585      # zona segura de Instagram; 0 arriba, 1 abajo
 # mayusculas = false
 # max_palabras = 3
 # acento_color = ""      # color de las frases de acento ("" = color_activo)

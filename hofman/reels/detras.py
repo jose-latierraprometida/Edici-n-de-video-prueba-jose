@@ -14,10 +14,12 @@ from pathlib import Path
 
 import numpy as np
 
+from .zona import ALTO, TITULO
+
 ENTRA = 0.30          # fundido de entrada (s)
 SALE = 0.25           # fundido de salida si el plano sigue después de la frase
 QUEDA = 0.8           # tiempo que el título se queda tras la última palabra, si el plano sigue
-MARGEN_SUP = 0.10     # fracción del alto: zona de la interfaz de Instagram arriba
+MARGEN_SUP = TITULO / ALTO     # fracción del alto: zona segura de Instagram y cinta arriba
 ANCHO_UTIL = 0.92     # el renglón más largo ocupa este ancho
 
 
@@ -114,7 +116,7 @@ def _apoyar(lineas, w: int, h: int, color: str, techo: int, salida: Path, asoma:
     inter = int(lineas[-1].height * junta)
     bloque = sum(x.height for x in lineas) + (len(lineas) - 1) * inter
     # el último renglón entra un poco detrás de la cabeza; nunca dentro de la zona de la interfaz
-    y = max(int(MARGEN_SUP * h), min(techo + int(asoma * lineas[-1].height) - bloque, int(0.18 * h)))
+    y = max(int(MARGEN_SUP * h), min(techo + int(asoma * lineas[-1].height) - bloque, int((MARGEN_SUP + 0.05) * h)))
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     for x in lineas:
         img.paste(Image.new("RGBA", x.size, color), ((w - x.width) // 2, y), x)
