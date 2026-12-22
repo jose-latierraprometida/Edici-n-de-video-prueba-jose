@@ -145,12 +145,13 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
     audio = "[ac]"
     if cierre:
         tarjeta, dc, *resto = cierre
+        luz = resto[1] if len(resto) > 1 else True      # un cierre nocturno no lleva luz: anochece
         solape = resto[0] if resto else 0.0      # el cierre empieza antes, sobre la última toma en movimiento
         idx_t = entradas.count("-i")
         entradas += ["-i", str(tarjeta)]
         d0 = f"{sum(t['fin'] - t['inicio'] for t in tramos):.3f}"
         entra = f"{sum(t['fin'] - t['inicio'] for t in tramos) - solape:.3f}"
-        if solape:                               # la toma se va en luz: una copia suave y clara entra poco a poco
+        if solape and luz:                       # la toma se va en luz: una copia suave y clara entra poco a poco
             partes.append(f"{fuente}split[lz1][lz2];[lz2]gblur=sigma={aw * .016:.1f},eq=brightness=0.07:saturation=0.92,"
                           f"format=yuva444p10le,fade=t=in:st={float(entra) - .3:.3f}:d=1.1:alpha=1[lz];[lz1][lz]overlay=0:0:format=yuv444p10[vluz]")
             fuente = "[vluz]"

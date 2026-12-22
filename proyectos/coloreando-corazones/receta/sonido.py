@@ -25,7 +25,11 @@ k = lambda f: round(O + next(i for i, x in enumerate(tc) if x * 30 >= f) / 30, 3
 # cuadros del cierre en que se escribe cada renglón (medidos en el cierre de 12 s del 21 dic 2026)
 Z = {"RETIRO": (53, 66), "SANACIÓN": (68, 82), "DEL NIÑO": (82, 100), "INTERIOR": (100, 114), "ORIENTE ANTIOQUEÑO": (148, 180),
      "26 O 27 DICIEMBRE": (194, 220), "—": (256, 266), "RESERVA TU LUGAR": (266, 280), "BY COLOREANDO": (284, 300)}
+titulos, fechas = ("SANACIÓN", "DEL NIÑO", "INTERIOR"), ("ORIENTE ANTIOQUEÑO", "26 O 27 DICIEMBRE", "RESERVA TU LUGAR")
+if "renglones" in portal:      # otro cierre: sus renglones y tiempos van en portal.json
+    Z, titulos, fechas = portal["renglones"], portal["titulos"], portal["fechas"]
 E = {a: (k(x), k(y)) for a, (x, y) in Z.items()}
+CINTA = D / "cinta.png" if (D / "cinta.png").exists() else H / "cinta.png"      # un reel puede traer su propia cinta
 
 # ---- la partitura: el compás se estira un poco para que el cierre entre justo en su acorde
 R = random.Random(SEM); T0 = .35
@@ -86,8 +90,8 @@ tit = dt.ubicar(dt.leer(D / "detras.txt"), W, plan); arc = dt.ubicar([x.split() 
 for x in tit: arpegio(x["inicio"] - .08, 3, .09, 36, 74)
 for x in arc: arpegio(x["inicio"], 6, .15, 28)
 arpegio(O + .06, 8, .16, 30)
-for q in ("SANACIÓN", "DEL NIÑO", "INTERIOR"): g(E[q][0], alt(E[q][0])[0], 32)
-for q, j, v in (("ORIENTE ANTIOQUEÑO", 1, 40), ("26 O 27 DICIEMBRE", 2, 36), ("RESERVA TU LUGAR", 3, 32)): g(E[q][0], alt(E[q][0])[j], v)
+for q in titulos: g(E[q][0], alt(E[q][0])[0], 32)
+for q, j, v in zip(fechas, (1, 2, 3), (40, 36, 32)): g(E[q][0], alt(E[q][0])[j], v)
 
 def tocar(notas, nombre):
     notas.sort(key=lambda x: (x[0], x[1] != 176)); txt = "\n".join(f"{max(t, 0):.4f} {a} {p} {v}" for t, a, p, v in notas) + "\n"
@@ -116,12 +120,12 @@ for tt, d in [(x["inicio"] - .4, .7) for x in tit] + [(O - .24, 1.5)]:
     x = aire(d, 260, 1900, seed=3, lado=.4) * .10; i = int(tt * SR); e[i: i + len(x)] += x[: n - i]
 roce = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", "/Library/Application Support/Native Instruments/Massive X/Noisetables/Friction/Paper.wav",
                                      "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True).stdout, np.float32)
-fz = {"RETIRO": .55, "26 O 27 DICIEMBRE": .8, "—": .5, "RESERVA TU LUGAR": .6, "BY COLOREANDO": .35}
+fz = portal.get("fuerza") or {"RETIRO": .55, "26 O 27 DICIEMBRE": .8, "—": .5, "RESERVA TU LUGAR": .6, "BY COLOREANDO": .35}
 lap = reverb(trazos([(a, *v, fz.get(a, 1)) for a, v in E.items()], DUR, roce, seed=5) * .2, .7, .12)[:n]; e[: len(lap)] += lap
 aves = ambiente(DUR, -46)[:n] * np.interp(t, [O, O + 2], [1, .6])[:, None]; e = e * fin; e[: len(aves)] += aves / .8
 guardar_wav(m / max(1, np.abs(m).max() / .9), T / "musica.wav"); guardar_wav(e, T / "efectos.wav")
 mezclar(VIDEO, T / "musica.wav", T / "efectos.wav", T / "mezcla.mp4", .6, .8)
-poner(VIDEO, H / "cinta.png", Image.open(H / "cinta.png").width, D / "final.mp4", T / "mezcla.mp4")
+poner(VIDEO, CINTA, Image.open(CINTA).width, D / "final.mp4", T / "mezcla.mp4")
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(D / "final.mp4"), "-c:v", "h264_videotoolbox", "-b:v", "2800k", "-maxrate", "3300k", "-bufsize", "6000k",
                 "-c:a", "copy", "-movflags", "+faststart", str(D / "celular.mp4")], check=True)
 print(f"listo: {DUR} s, {nB} compases de {c:.2f} s, cierre en {O:.2f}")

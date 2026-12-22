@@ -39,6 +39,9 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
   Leer el aviso de `control.gagueos` (sale en `reel cortes` y al final de `lectura.txt` del podcast) y comprobar con espectrograma.
 - Fondo parejo: si una toma trae más ruido, se limpia esa (`sonido/limpieza.py`, automático en reels). Limpiador fijo, nunca `tn=1`: con él el
   comienzo suena sucio y después se limpia.
+- **Ruido de micrófono** (retumbe, roces, golpes del segundo micrófono): mirar el espectrograma de CADA canal antes de cortar. Con un micrófono por
+  canal, usar solo el limpio (`--canal-voz`). Si ya vienen mezclados, `reel render --aislar` (`sonido/aislar.py`, sin conexión, también para podcast).
+  Después: misma transcripción que antes y desfase de 0 ms con los labios. En un reel ya armado, `receta/voz.py` cambia solo la voz.
 - Cambiar una cosa no daña otra: al tocar color o encuadre, el sonido se copia tal cual y se vuelve a comprobar (y al revés).
 - Volver a transcribir la mezcla final y revisar segundo a segundo antes de mandar.
 - El texto engaña en los cortes: `python -m hofman.reels.bordes VIDEO plan.json salida.png` dibuja el sonido en cada corte. Si la voz cruza la línea

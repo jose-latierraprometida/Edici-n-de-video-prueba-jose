@@ -47,3 +47,11 @@ Sobre video, el trazo bajo la palabra acentuada va en `#C9714F` y el solecito de
 - Receta en `receta/`: `a_mano.py` (cortes) y `sonido.py` (piano propio según la duración, destellos, lápiz, pajaritos y cinta). El cierre es el mismo.
 - Título de detrás: palabras que ella dice («Coloreando Corazones» si lo nombra; si no, «no estoy sola», «como en paz»…).
 - Criterio de Claude, por confirmar con Jose: dejar fuera comparaciones con psiquiatría o psicología y frases íntimas contra la familia.
+
+## Cierre del corazón (atardecer)
+- Es el segundo cierre de la marca, nocturno. No lleva arco detrás ni luz (`"luz": false` en `portal.json`): anochece desde los bordes y el corazón
+  se enciende donde estaba la persona. Sus renglones y tiempos van en `portal.json` (`renglones`, `titulos`, `fechas`, `fuerza`).
+- Este cierre dice «26 & 27»: la cinta de ese reel dice lo mismo (`cinta.png` en la carpeta del reel).
+
+## Portada del reel
+- Foto sonriente ya con color, arco con sol detrás, título en Raíz con palabras de ella y «TESTIMONIO» grande. Todo dentro del recorte 3:4 de la cuadrícula.

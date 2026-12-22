@@ -323,6 +323,10 @@ def cmd_reel_render(a):
     look = cargar_look(a.look, a)
     info, luts = preparar(video, a, look)
     info["video"]["fps"] = _ritmo(info["video"].get("fps"))
+    if a.aislar:
+        from .sonido.aislar import aislar
+        with pasos("voz aislada"):
+            video = aislar(video.resolve(), d / "voz_aislada.mov", a.canal_voz)
     if (d / "piel.cube").exists():                       # corrección de la piel de esta persona, encima del look
         luts = [*luts, d / "piel.cube"]
     encuadres = None
@@ -369,7 +373,7 @@ def cmd_reel_render(a):
     if a.cierre:
         with pasos("tarjeta final (Remotion)"):
             cierre = (Path(a.cierre_video) if a.cierre_video else _tarjeta(video, d, a), a.cierre,
-                      _portal(d).get("solape", 0.0) if a.cierre_video else 0.0)
+                      _portal(d).get("solape", 0.0) if a.cierre_video else 0.0, _portal(d).get("luz", True))
     from .reels.energia import filtro_voz
     op = plan.get("opciones") or {}
     voz = filtro_voz(video, plan["tramos"], op.get("canal"), op.get("dos_mics", False))
@@ -807,6 +811,8 @@ def main(argv=None):
     s.add_argument("--nivel-musica", type=float, default=-20,
                    help="nivel de la música de Hofman en dBFS antes de mezclar (más alto = se oye más; antes -27)")
     s.add_argument("--cierre", type=float, nargs="?", const=4.5, help="tarjeta final de N segundos (cierre.txt)")
+    s.add_argument("--aislar", action="store_true", help="quita retumbe, roces y golpes de micrófono mezclados con la voz")
+    s.add_argument("--canal-voz", type=int, choices=(0, 1), help="con --aislar y un micrófono por canal: el canal limpio")
     s.add_argument("--cierre-video", help="cierre ya animado (video): va completo al final, con la música del reel")
     s.add_argument("--acercar", type=float, default=1.14,
                    help="cuánto puede acercarse el encuadre para no dejar aire encima del pelo (1 = nada)")
