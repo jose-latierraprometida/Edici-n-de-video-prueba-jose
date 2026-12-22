@@ -121,13 +121,10 @@ class Tomas:
         """Renderiza todo lo pedido. {"toma:3": "piezas/p_….mp4"} (rutas para Remotion)."""
         PUBLICO.mkdir(parents=True, exist_ok=True)
         rutas = ep._render_planos(self.planos, self.color, self.vis, self.dir / "tomas", 1080, 2)
-        out = {}
-        for i, r in enumerate(rutas):
-            d = PUBLICO / r.name
-            if not d.exists():
-                shutil.copy(r, d)
-            out[f"toma:{i}"] = f"piezas/{r.name}"
-        return out
+        from . import revelado
+        hechas = revelado.pasar([(r, PUBLICO / f"c_{r.name}", revelado.lut_remotion(self.dir / "luts")) for r in dict.fromkeys(rutas)], 3, 0)
+        nombre = dict(zip(dict.fromkeys(rutas), hechas))
+        return {f"toma:{i}": f"piezas/{nombre[r].name}" for i, r in enumerate(rutas)}
 
     def voz(self, b: int) -> np.ndarray:
         if not hasattr(self, "_voz"):
@@ -429,7 +426,7 @@ def _marca_props(marca: dict, dir_proyecto: Path) -> dict:
 
 
 def dibujar(comp: str, props: dict, cuadros: int, salida: Path, cuadro: int | list[int] | None = None, hilos: int = 5,
-            escala: float = 1) -> Path:
+            escala: float = 1, publico: Path | None = None, alfa: bool = False) -> Path:
     """Renderiza una composición de Remotion (o cuadros sueltos en PNG, para revisar)."""
     _preparar_remotion()
     props = {**props, "cuadros": cuadros}
@@ -437,6 +434,7 @@ def dibujar(comp: str, props: dict, cuadros: int, salida: Path, cuadro: int | li
     pj.parent.mkdir(parents=True, exist_ok=True)
     pj.write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
     nav = [f"--browser-executable={_navegador()}"] if _navegador() else []
+    nav += [f"--public-dir={publico}"] if publico else []
     base = ["npx", "remotion"]
     if cuadro is not None:
         d = salida.with_suffix("")
@@ -445,6 +443,11 @@ def dibujar(comp: str, props: dict, cuadros: int, salida: Path, cuadro: int | li
             subprocess.run([*base, "still", "src/index.ts", comp, str((d / f"{c:05d}.png").resolve()), f"--props={pj.resolve()}",
                             f"--frame={c}", "--log=error", *nav], cwd=REMOTION, check=True)
         return d
+    if alfa:                                                 # capa transparente para poner encima (o detrás) de un video
+        subprocess.run([*base, "render", "src/index.ts", comp, str(salida.resolve()), f"--props={pj.resolve()}", "--codec=prores",
+                        "--prores-profile=4444", "--pixel-format=yuva444p10le", "--image-format=png", f"--concurrency={hilos}",
+                        "--log=error", *nav], cwd=REMOTION, check=True)
+        return salida
     subprocess.run([*base, "render", "src/index.ts", comp, str(salida.resolve()), f"--props={pj.resolve()}", "--codec=h264", "--crf=12",
                     "--image-format=jpeg", "--jpeg-quality=96", "--color-space=bt709", f"--concurrency={hilos}", "--muted", "--log=error", "--timeout=120000", f"--scale={escala}", *nav],
                    cwd=REMOTION, check=True)

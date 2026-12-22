@@ -8,6 +8,8 @@ import { POR_DEFECTO } from "./mg/comun";
 import { Trailer } from "./piezas/Trailer";
 import { Entrada } from "./piezas/Entrada";
 import { Paso } from "./piezas/Paso";
+import { Portico } from "./base/Portico";
+import { Arco } from "./base/Arco";
 import { COLORES, FPS as CINE } from "./piezas/comun";
 
 const marca = { fuentes: [], familia: "Archivo", logo: null, colores: COLORES, cuadros: 60 };
@@ -52,6 +54,12 @@ const ejemploCierre: PropsCierre = {
 
 export const Raiz: React.FC = () => (
   <>
+  <Composition id="Arco" component={Arco as React.FC<any>} width={1080} height={1920} fps={30} durationInFrames={120}
+    defaultProps={{ desde: 0, tinta: "#3A2A20", acento: "#A3553A", cuadros: 120 }} calculateMetadata={({ props }: any) => ({ durationInFrames: props.cuadros ?? 120 })} />
+  <Composition id="Portico" component={Portico as React.FC<any>} width={1080} height={1920} fps={30} durationInFrames={270}
+    defaultProps={{ fuentes: [], titulos: "Archivo", cuerpo: "Archivo", titulo: ["Tu título"], cuadros: 270,
+      colores: { papel: "#E4DECD", luz: "#E3CDA9", sombra: "#8F8874", tinta: "#2B2520", acento: "#A3553A" } }}
+    calculateMetadata={({ props }: any) => ({ durationInFrames: props.cuadros ?? 270 })} />
   <Composition
     id="Subtitulos"
     component={Subtitulos}

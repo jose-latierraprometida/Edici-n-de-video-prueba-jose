@@ -20,6 +20,8 @@ from dataclasses import dataclass, asdict
 import numpy as np
 
 SALIDA = (1080, 1920)
+PELO = 0.95         # del centro de la cara al borde del pelo, en altos de cara
+AIRE = 0.13         # parte del cuadro que queda por encima del pelo
 GOLPE = 0.467      # segundos que tarda en subir un zoom de golpe (medido en CapCut)
 TIPOS = {  # alias de zooms.txt -> evento
     "cuspide": {"tipo": "golpe", "dur": GOLPE, "zoom": 1.3, "curva": "suave"},
@@ -102,7 +104,8 @@ def _cara_principal(muestras, a, b, x_previa: float | None = None):
 
 def planificar_encuadre(tramos: list[dict], muestras: list[dict], ancho: int, alto: int, *,
                         punch: float = 1.15, altura_ojos: float = 0.40, seguir_umbral: float = 0.10,
-                        fps: float = 30.0, eventos: dict | None = None, respira: dict | None = None) -> list[dict]:
+                        fps: float = 30.0, eventos: dict | None = None, respira: dict | None = None,
+                        acercar: float = 1.0, abiertos=()) -> list[dict]:
     """Un encuadre por tramo. ancho/alto: tamaño del video original (ya rotado).
     eventos: {índice de tramo: {"tipo", "t", "zoom", ...}}; respira: {"zoom", "periodo"} o None."""
     if ancho / alto > 9 / 16:
@@ -113,9 +116,17 @@ def planificar_encuadre(tramos: list[dict], muestras: list[dict], ancho: int, al
     resultado = []
     t_salida = 0.0
     for k, t in enumerate(tramos):
-        z = 1.0 if k % 2 == 0 else punch
-        cw, ch = _par(cw0 / z), _par(ch0 / z)
+        z = (1.0 if k % 2 == 0 else punch) * float(t.get("cerca", 1.0))    # `cerca`: disimula el salto de una pausa quitada
         caras = _cara_principal(muestras, t["inicio"], t["fin"], ultimo[0] if vista else None)
+        ojos = altura_ojos
+        if caras and acercar > 1 and k not in abiertos:       # menos cielo: el pelo queda cerca del borde de arriba
+            en = [m["caras"] for m in muestras if t["inicio"] <= m["t"] <= t["fin"] and m["caras"]]
+            hc = float(np.median([max(cs, key=lambda c: c["h"])["h"] for cs in en]))
+            yc = float(np.median([c[2] for c in caras]))
+            pelo = yc - hc * PELO                             # fila (0-1) donde empieza el pelo
+            z *= float(np.clip(pelo / AIRE, 1.0, acercar))
+            ojos = min(altura_ojos, AIRE + hc * PELO * alto / (ch0 / z))
+        cw, ch = _par(cw0 / z), _par(ch0 / z)
         if caras:
             xs = np.array([c[1] for c in caras]) * ancho
             ys = np.array([c[2] for c in caras]) * alto
@@ -125,7 +136,7 @@ def planificar_encuadre(tramos: list[dict], muestras: list[dict], ancho: int, al
             xs = np.array([ultimo[0] * ancho]); ys = np.array([ultimo[1] * alto]); ts = np.array([0.0])
 
         def ajustar(cx, cy):
-            return (float(np.clip(cx - cw / 2, 0, ancho - cw)), float(np.clip(cy - altura_ojos * ch, 0, alto - ch)))
+            return (float(np.clip(cx - cw / 2, 0, ancho - cw)), float(np.clip(cy - ojos * ch, 0, alto - ch)))
 
         dur = t["fin"] - t["inicio"]
         if len(xs) >= 3 and (np.ptp(xs) > seguir_umbral * cw) and dur > 1.5:

@@ -20,9 +20,13 @@ negro = "#141414"
 [subtitulos]
 estilo = "old-money"   # estilos/old-money.toml; lo de abajo lo ajusta para la marca
 color_activo = "#EBC9A8"
-tamano = 70          # Google Sans se ve más grande que Playfair a igual tamaño
+tamano = 74          # Google Sans se ve más grande que Playfair a igual tamaño
 sombra_fuerza = 2.6   # Diana viste de blanco: el marfil necesita más sombra para leerse
-acento_escala = 2.4   # Pinyon Script es fina: más grande para que se lea
+acento_escala = 3.1   # Pinyon Script es fina: más grande para que se lea
+animacion = "cine"    # cada palabra sube cuando se dice; las frases clave se escriben grandes
+max_palabras = 4
+max_letras = 22
+trazo = "#C9714F"     # terracota del cierre del retiro
 
 # Tarjeta final por defecto (cada reel puede tener su propio cierre.txt)
 [cierre]

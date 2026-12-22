@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   AbsoluteFill, continueRender, delayRender, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig,
 } from "remotion";
+import { SubtitulosCine } from "./SubtitulosCine";
 import type { ArchivoFuente, PropsSubtitulos } from "./tipos";
 
 // Carga las fuentes guardadas en el equipo (public/) y espera a que estén listas antes de dibujar.
@@ -25,6 +26,7 @@ export const Subtitulos: React.FC<PropsSubtitulos> = ({ estilo, grupos, fuentes 
   useFuentes(fuentes);
   const t = frame / fps;
   const escala = width / 1080;
+  if (estilo.animacion === "cine") return <SubtitulosCine estilo={estilo} grupos={grupos} t={t} escala={escala} />;
 
   const grupo = grupos.find((g) => t >= g.inicio && t < g.fin);
   if (!grupo) return <AbsoluteFill />;

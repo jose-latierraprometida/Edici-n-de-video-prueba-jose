@@ -67,6 +67,13 @@ Hofman tiene dos palabras mayores: **ORGÁNICO y CINEMATOGRÁFICO**.
 - `tomas leer CARPETA`, mirar la hoja de contacto, `tomas describir`, y luego `tomas buscar CARPETA "manos picando cebolla"`.
 - `pista parte CANCION --dur 30`: por dónde debe entrar la canción. En los reels lo hace solo si no se pasa `--pista-desde`.
 
+## Reel con palabra grande y arco (reel de testimonio, 21 dic 2026)
+- `animacion = "cine"` en la marca: en `acentos.txt`, `pequeño > GRANDE < pequeño abajo`. Que no quede una palabra suelta en pantalla.
+- `detras.txt`: `arco: frase` dibuja un arco con sol detrás de la persona (es el concepto de Coloreando Corazones, no de otras marcas).
+- En `plan.json`, por tramo: `cerca` (1.1 disimula el salto de una pausa quitada) y `calla` (la imagen sigue, el sonido de la toma se apaga).
+- `--cierre-video ARCHIVO` pone un cierre ya hecho; `--acercar` quita aire de arriba.
+- Música: `hofman/sonido/instrumento.py` toca una partitura con el piano instalado en el Mac (XV-5080). Los efectos salen del mismo piano, en el acorde que suena.
+
 ## Color
 - Cada persona se iguala consigo misma entre cámaras; nunca llevar pieles distintas al mismo tono.
 - **Acabado aprobado (21 dic 2026), look `podcast-cine`:** negros abiertos, poco contraste, pieles ni amarillas ni pálidas, y encima un

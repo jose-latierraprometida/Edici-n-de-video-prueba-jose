@@ -20,7 +20,8 @@ ESTILOS = RAIZ / "estilos"
 ESTILO_BASE = {
     "fuente": "Inter", "peso": 800, "tamano": 88, "color": "#FFFFFF", "color_activo": "#FFD54A",
     "fondo_activo": "", "borde_color": "#000000", "borde": 0, "sombra": True, "sombra_fuerza": 1.0, "posicion_y": 0.70,
-    "mayusculas": False, "animacion": "pop",
+    "mayusculas": False, "animacion": "pop",   # "pop" | "cine" (cada palabra sube cuando se dice) | "ninguna"
+    "trazo": "",         # color del trazo a mano bajo los acentos (solo con "cine"); "" = el del acento
     # agrupación
     "max_palabras": 3, "max_letras": 18, "pausa_corte": 0.35,
     # acentos: palabras o frases de énfasis con la tipografía de acento de la marca
@@ -73,10 +74,12 @@ def _clave(t: str) -> str:
 
 
 def leer_acentos(ruta: Path) -> list[list[str]]:
-    """acentos.txt: una palabra o frase por línea (las elige Claude o Jose)."""
+    """acentos.txt: una palabra o frase por línea (las elige Claude o Jose).
+    «era un > regalo»: lo de antes del signo va pequeño arriba y lo de después, grande.
+    «es un > sueño < uno estar en paz»: además, lo que sigue va pequeño debajo."""
     if not ruta.exists():
         return []
-    return [[_clave(x) for x in l.split()] for l in ruta.read_text(encoding="utf-8").splitlines()
+    return [[x if x in "><" else _clave(x) for x in l.split()] for l in ruta.read_text(encoding="utf-8").splitlines()
             if l.strip() and not l.startswith("#")]
 
 
@@ -85,6 +88,10 @@ def marcar_acentos(palabras: list[dict], acentos: list[list[str]]) -> list[dict]
     claves = [_clave(w["texto"]) for w in palabras]
     n = 0
     for frase in acentos:
+        chicas = frase.index(">") if ">" in frase else 0
+        grandes = [x for x in frase if x != ">"]
+        abajo = grandes.index("<") if "<" in grandes else len(grandes)
+        frase = [x for x in grandes if x != "<"]
         if not frase:
             continue
         for i in range(len(palabras) - len(frase) + 1):
@@ -92,6 +99,10 @@ def marcar_acentos(palabras: list[dict], acentos: list[list[str]]) -> list[dict]
                 n += 1
                 for k in range(len(frase)):
                     palabras[i + k]["acento"] = n
+                    if k < chicas or k >= abajo:
+                        palabras[i + k]["chica"] = True
+                    if k >= abajo:
+                        palabras[i + k]["abajo"] = True
     return palabras
 
 
@@ -175,7 +186,7 @@ def agrupar(palabras: list[dict], max_palabras=3, max_letras=18, pausa_corte=0.3
             fin = min(fin, duracion)
         out.append({"inicio": g[0]["inicio"], "fin": round(max(fin, g[-1]["fin"]), 3),
                     "acento": bool(g[0].get("acento")),
-                    "palabras": [{k: w[k] for k in ("texto", "inicio", "fin")} for w in g]})
+                    "palabras": [{k: w[k] for k in ("texto", "inicio", "fin", "chica", "abajo") if k in w} for w in g]})
     return out
 
 
@@ -250,6 +261,16 @@ def _fuentes_publicas(familia: str, carpeta_proyecto: str = "") -> list[dict]:
     return out
 
 
+def publico_minimo(archivos: list[str]) -> Path:
+    """Carpeta pública solo con esos archivos: Remotion copia la suya entera en cada dibujo y la de las piezas pesa gigas."""
+    d = Path.home() / ".cache" / "hofman" / "publico_base"
+    d.mkdir(parents=True, exist_ok=True)
+    for f in archivos:
+        (d / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REMOTION / "public" / f, d / f)
+    return d
+
+
 def frases_de_acento(grupos: list[dict]) -> list[str]:
     return [" ".join(w["texto"] for w in g["palabras"]) for g in grupos if g.get("acento")]
 
@@ -289,7 +310,7 @@ def renderizar_capa(grupos: list[dict], estilo: dict, ancho: int, alto: int, fps
         "fuentes": fuentes,
         "ancho": ancho, "alto": alto, "fps": fps, "duracion_s": duracion,
         "estilo": {k: estilo[k] for k in ("fuente", "peso", "tamano", "color", "color_activo", "fondo_activo",
-                                          "borde_color", "borde", "sombra", "sombra_fuerza", "posicion_y", "mayusculas", "animacion",
+                                          "borde_color", "borde", "sombra", "sombra_fuerza", "posicion_y", "mayusculas", "animacion", "trazo",
                                           "acento_fuente", "acento_peso", "acento_color", "acento_escala",
                                           "acento_mayusculas")},
         "grupos": grupos,
@@ -299,7 +320,8 @@ def renderizar_capa(grupos: list[dict], estilo: dict, ancho: int, alto: int, fps
     ruta_props.write_text(json.dumps(props, ensure_ascii=False, indent=1), encoding="utf-8")
     cmd = ["npx", "remotion", "render", "src/index.ts", "Subtitulos", str(salida.resolve()),
            f"--props={ruta_props.resolve()}", "--codec=prores", "--prores-profile=4444",
-           "--pixel-format=yuva444p10le", "--image-format=png", "--log=error"]
+           "--pixel-format=yuva444p10le", "--image-format=png", "--log=error",
+           f"--public-dir={publico_minimo([f['archivo'] for f in fuentes] + [g['imagen'] for g in grupos if g.get('imagen')])}"]
     nav = _navegador()
     if nav:
         cmd.append(f"--browser-executable={nav}")

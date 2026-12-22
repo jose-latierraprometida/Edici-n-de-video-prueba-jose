@@ -27,9 +27,15 @@ def leer(ruta: Path) -> list[list[str]]:
     out = []
     for l in ruta.read_text(encoding="utf-8").splitlines():
         l = l.split("#", 1)[0].strip()
-        if l:
+        if l and not l.startswith("arco:"):
             out.append([x.strip() for x in l.split("/") if x.strip()])
     return out
+
+
+def leer_arcos(ruta: Path) -> list[str]:
+    """«arco: frase»: un arco y un sol de línea que se dibujan detrás de la persona desde esa frase."""
+    ls = ruta.read_text(encoding="utf-8").splitlines() if ruta.exists() else []
+    return [l.split("#", 1)[0][5:].strip() for l in ls if l.strip().startswith("arco:")]
 
 
 def _clave(t: str) -> str:

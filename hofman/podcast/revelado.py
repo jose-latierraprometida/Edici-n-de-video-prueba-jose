@@ -65,7 +65,17 @@ def filtro(cubo: Path, suave: float = .45) -> str:
     return "format=gbrp16le," + (f"gblur=sigma={suave}," if suave else "") + f"lut3d=file='{cubo}':interp=tetrahedral"
 
 
-def pasar(trabajos: list[tuple[Path, Path, Path]], hilos: int = 3) -> list[Path]:
+def lut_remotion(carpeta: Path) -> Path:
+    """Remotion pierde un poco de rojo y de azul al leer y guardar (las paredes salen verdosas). Medido con un cuadro
+    exacto antes y después: aquí se le suma lo que va a perder."""
+    ruta = Path(carpeta) / "remotion_1.cube"
+    if not ruta.exists():
+        v = rejilla(33)
+        escribir_cube(ruta, np.clip(v + (np.array([4.2, 2.1, 2.9]) + np.array([-5.5, -1.5, 3.0]) * v) / 255, 0, 1), 33, "remotion")
+    return ruta
+
+
+def pasar(trabajos: list[tuple[Path, Path, Path]], hilos: int = 3, suave: float = .45) -> list[Path]:
     """[(plano terminado, salida, LUT)]. Mismos cuadros, misma cadencia; conserva la transparencia de los .mov."""
     def uno(z):
         ent, sal, cubo = z
@@ -73,11 +83,11 @@ def pasar(trabajos: list[tuple[Path, Path, Path]], hilos: int = 3) -> list[Path]
             return sal
         med = sal.with_name(sal.stem + ".tmp" + sal.suffix)
         if sal.suffix == ".mov":
-            flt = (f"[0:v]format=yuva444p10le,split[a][b];[a]alphaextract[m];[b]format=yuv444p10le,{filtro(cubo)},"
+            flt = (f"[0:v]format=yuva444p10le,split[a][b];[a]alphaextract[m];[b]format=yuv444p10le,{filtro(cubo, suave)},"
                    "scale=out_color_matrix=bt709:out_range=tv,format=yuv444p10le[v];[v][m]alphamerge,format=yuva444p10le[o]")
             cod = ["-c:v", "prores_ks", "-profile:v", "4444"]
         else:
-            flt = f"[0:v]{filtro(cubo)},scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le[o]"
+            flt = f"[0:v]{filtro(cubo, suave)},scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le[o]"
             cod = ["-c:v", "hevc_videotoolbox", "-bf", "0", "-q:v", "76", "-profile:v", "main10", "-tag:v", "hvc1"]
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(ent), "-filter_complex", flt, "-map", "[o]", "-an", *cod,
                         "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-fps_mode", "passthrough", str(med)], check=True)

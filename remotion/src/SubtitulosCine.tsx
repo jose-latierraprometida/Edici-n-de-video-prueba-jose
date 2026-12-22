@@ -1,0 +1,58 @@
+// Subtítulos «cine»: cada palabra sube y se enfoca justo cuando se dice; en las frases clave, lo pequeño
+// queda arriba y la palabra importante se escribe grande, con un trazo a mano que se dibuja debajo.
+import React from "react";
+import { AbsoluteFill, Easing, interpolate } from "remotion";
+import type { EstiloSubtitulos, Grupo } from "./tipos";
+
+const LLEGA = Easing.bezier(0.16, 1, 0.3, 1);
+const va = (t: number, a: number, b: number, e = LLEGA) => interpolate(t, [a, Math.max(b, a + 0.001)], [0, 1], { easing: e, extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+const SALE = 0.14, ANTES = 0.05;
+
+export const SubtitulosCine: React.FC<{ estilo: EstiloSubtitulos; grupos: Grupo[]; t: number; escala: number }> = ({ estilo: e, grupos, t, escala: k }) => {
+  const g = grupos.find((x) => t >= x.inicio - ANTES && t < x.fin);
+  // un velo muy suave abajo, para que el marfil se lea sobre ropa clara
+  const velo = <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(26,18,12,0) 50%, rgba(26,18,12,.34) 72%, rgba(26,18,12,.5) 100%)", opacity: va(t, 0, 0.6) }} />;
+  if (!g) return <AbsoluteFill>{velo}</AbsoluteFill>;
+  const fu = e.sombra_fuerza ?? 1;
+  const sombra = `0 ${2 * k}px ${5 * k}px rgba(20,12,8,${Math.min(0.32 * fu, 0.8)}), 0 0 ${26 * k}px rgba(20,12,8,${Math.min(0.24 * fu, 0.6)})`;
+  const fuera = va(t, g.fin - SALE, g.fin, Easing.in(Easing.quad));
+  const palabra = (p: Grupo["palabras"][number], i: number) => {
+    const v = va(t, p.inicio - ANTES, p.inicio + 0.3);
+    const dice = t >= p.inicio && t < Math.max(p.fin, p.inicio + 0.15);
+    return (
+      <span key={i} style={{ display: "inline-block", opacity: Math.min(v * 1.6, 1), transform: `translateY(${(1 - v) * 34 * k}px)`, filter: v < 0.98 ? `blur(${(1 - v) * 9 * k}px)` : undefined, color: dice ? e.color_activo : e.color }}>
+        {e.mayusculas ? p.texto.toUpperCase() : p.texto}
+      </span>
+    );
+  };
+  const fila: React.CSSProperties = { display: "flex", flexWrap: "wrap", justifyContent: "center", gap: `0 ${0.25 * e.tamano * k}px`, fontFamily: `"${e.fuente}", sans-serif`, fontWeight: e.peso, letterSpacing: "-0.012em", lineHeight: 1.16, textShadow: sombra };
+  const caja: React.CSSProperties = { position: "absolute", left: 0, right: 0, top: `${e.posicion_y * 100}%`, padding: `0 ${80 * k}px`, textAlign: "center", opacity: 1 - fuera, transform: `translateY(-50%) translateY(${-fuera * 14 * k}px)` };
+  if (!g.acento) return <AbsoluteFill>{velo}<div style={{ ...caja, ...fila, fontSize: e.tamano * k }}>{g.palabras.map(palabra)}</div></AbsoluteFill>;
+
+  const chicas = g.palabras.filter((p) => p.chica && !p.abajo), abajo = g.palabras.filter((p) => p.abajo), grandes = g.palabras.filter((p) => !p.chica);
+  const texto = grandes.map((p) => p.texto).join(" ").replace(/[.,;:]$/, "");
+  const a = grandes[0].inicio, dur = Math.min(Math.max(grandes[grandes.length - 1].fin - a, 0.45), 0.85);
+  const tam = Math.min(e.tamano * e.acento_escala, 860 / (texto.length * 0.445));
+  const v = va(t, a - ANTES, a + dur, Easing.bezier(0.45, 0.05, 0.3, 1));
+  const linea = va(t, a + 0.18, a + 0.18 + 0.7, Easing.bezier(0.65, 0, 0.35, 1));
+  const ancho = Math.min(texto.length * tam * 0.38 + 60, 860);
+  const color = e.trazo || e.acento_color || e.color_activo;
+  return (
+    <AbsoluteFill>
+      {velo}
+      <div style={caja}>
+        {chicas.length ? <div style={{ ...fila, fontSize: e.tamano * 0.86 * k, marginBottom: -0.02 * tam * k }}>{chicas.map(palabra)}</div> : null}
+        <div style={{ fontFamily: `"${e.acento_fuente}", cursive`, fontWeight: e.acento_peso, fontSize: tam * k, lineHeight: 1.12, color: e.color, whiteSpace: "nowrap", WebkitTextStroke: `${1.6 * k}px ${e.color}`,
+          margin: `0 ${-80 * k}px`, padding: `0 ${80 * k}px`,
+          filter: `drop-shadow(0 ${3 * k}px ${7 * k}px rgba(20,12,8,.62)) drop-shadow(0 0 ${22 * k}px rgba(20,12,8,.42))`, transform: `scale(${1 + 0.035 * va(t, a, g.fin, (x) => x)})` }}>
+          <span style={{ display: "inline-block", padding: `${0.18 * tam * k}px ${0.35 * tam * k}px`, margin: `${-0.18 * tam * k}px 0`, WebkitMaskImage: `linear-gradient(100deg, #000 ${v * 128 - 26}%, transparent ${v * 128}%)`, maskImage: `linear-gradient(100deg, #000 ${v * 128 - 26}%, transparent ${v * 128}%)` }}>{texto}</span>
+        </div>
+        <svg width={ancho * k} height={34 * k} viewBox={`0 0 ${ancho} 34`} style={{ display: "block", margin: `${-0.13 * tam * k}px auto ${10 * k}px`, overflow: "visible", filter: `drop-shadow(0 ${2 * k}px ${4 * k}px rgba(20,12,8,.45))` }}>
+          <path d={`M 4 24 C ${ancho * 0.24} 9, ${ancho * 0.62} 5, ${ancho - 4} 15`} fill="none" stroke={color} strokeWidth={6} strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - linea} opacity={linea > 0 ? 1 : 0} />
+          <path d={`M ${ancho * 0.93} 25 C ${ancho * 0.72} 15, ${ancho * 0.42} 17, ${ancho * 0.2} 31`} fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - va(t, a + 0.7, a + 1.25)} opacity={t > a + 0.7 ? 0.9 : 0} />
+        </svg>
+        {abajo.length ? <div style={{ ...fila, fontSize: e.tamano * 0.78 * k, marginTop: 0.02 * tam * k, padding: `0 ${(abajo.map((p) => p.texto).join(" ").length > 27 ? 130 : 0) * k}px` }}>{abajo.map(palabra)}</div> : null}
+      </div>
+    </AbsoluteFill>
+  );
+};

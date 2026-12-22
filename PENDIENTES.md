@@ -7,6 +7,16 @@ Render de referencia: `reel render IMG_3900.mov --vertical --subtitulos --cierre
 
 Reglas de edición de Jose: ver `CLAUDE.md` (ORGÁNICO y CINEMATOGRÁFICO).
 
+## En espera, en este orden (decidido por Jose el 21 dic 2026: primero el reel de Diana)
+
+1. **Intro del episodio 2, voces:** «decido» (segundo 41) no termina. Revisar con espectrograma el final de TODAS las frases del
+   intro, la entrada y el paso a la cocina; no fiarse de los tiempos de Whisper.
+2. **Intro del episodio 2, color:** bajar un poco el amarillo a todas las tomas (sin dejarlas pálidas) y quitar el rojo de la cara
+   en el segundo 23. Un ajuste fijo por persona, no uno medido plano por plano. Mostrar primero una foto.
+3. Con el intro aprobado: mismo color en el episodio y los reels del podcast, y copia liviana.
+4. **Base gráfica de Hofman:** la calidad de diagramación es común; el concepto visual (formas, texturas, símbolos) es de cada marca.
+   Mostrar en imagen quieta antes de animar; pedir a Jose 3 a 5 referencias.
+
 ## Hoja de ruta (en orden)
 
 1. **Revisar la prueba de 15 s de Diana** (Jose). Inicio con voz, cortes orgánicos, sin desenfoque,

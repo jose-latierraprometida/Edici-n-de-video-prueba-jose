@@ -310,6 +310,10 @@ def cmd_reel_render(a):
     plan = json.loads(ruta_plan.read_text(encoding="utf-8"))
     if not plan["tramos"]:
         raise SystemExit("El plan quedó vacío: no hay nada que exportar. Revisa lo que se quitó en plan.json.")
+    if a.cierre_video:
+        if not Path(a.cierre_video).is_file():
+            raise SystemExit(f"No encuentro el cierre {a.cierre_video}.")
+        a.cierre = resumen(Path(a.cierre_video))["duracion_s"]
     _revisar_musica(a, sum(t["fin"] - t["inicio"] for t in plan["tramos"]) + (a.cierre or 0))
     look = cargar_look(a.look, a)
     info, luts = preparar(video, a, look)
@@ -337,7 +341,7 @@ def cmd_reel_render(a):
             print(f"Zooms: {len(eventos)} ({', '.join(z.get('alias', z['tipo']) for z in eventos.values())})")
         encuadres = planificar_encuadre(plan["tramos"], muestras, w, h, punch=a.punch,
                                         fps=round(info["video"].get("fps") or 30, 3), eventos=eventos,
-                                        respira=respira)
+                                        respira=respira, acercar=a.acercar, abiertos=_con_titulo(d, plan))
         (d / "encuadre.json").write_text(json.dumps(encuadres, indent=1))
     with pasos("títulos detrás"):
         detras = _titulos_detras(video, d, plan, info, a, encuadres, luts) if a.vertical else []
@@ -356,7 +360,7 @@ def cmd_reel_render(a):
     cierre = None
     if a.cierre:
         with pasos("tarjeta final (Remotion)"):
-            cierre = (_tarjeta(video, d, a), a.cierre)
+            cierre = (Path(a.cierre_video) if a.cierre_video else _tarjeta(video, d, a), a.cierre)
     from .reels.energia import filtro_voz
     op = plan.get("opciones") or {}
     voz = filtro_voz(video, plan["tramos"], op.get("canal"), op.get("dos_mics", False))
@@ -376,6 +380,14 @@ def cmd_reel_render(a):
     dur = sum(t["fin"] - t["inicio"] for t in plan["tramos"]) + (a.cierre or 0)
     pasos.informe(dur, round(info["video"].get("fps") or 30, 3))
     print(hecho)
+
+
+def _con_titulo(d: Path, plan: dict) -> set[int]:
+    """Tramos con un título detrás de la persona: necesitan el aire de arriba."""
+    from .reels.cortes import normal as _normal
+    f = d / "detras.txt"
+    frases = [_normal(x.removeprefix("arco:").replace("/", " ")) for x in f.read_text(encoding="utf-8").splitlines() if x.strip()] if f.exists() else []
+    return {i for i, t in enumerate(plan["tramos"]) if any(" ".join(x.split()) in " ".join(_normal(t.get("texto", "")).split()) for x in frases)}
 
 
 def _mascara(video: Path, d: Path, info: dict, look, tramos: list[dict]):
@@ -434,8 +446,8 @@ def _cierre(video: Path, d: Path, a) -> Path:
 def _titulos_detras(video, d, plan, info, a, encuadres, luts) -> list[dict]:
     """Títulos de detras.txt: dónde van, su máscara de persona, color legible y la imagen."""
     from .reels import detras as dt
-    titulos = dt.leer(d / "detras.txt")
-    if not titulos:
+    titulos, arcos = dt.leer(d / "detras.txt"), dt.leer_arcos(d / "detras.txt")
+    if not titulos and not arcos:
         return []
     from .reels.subtitulos import palabras_en_salida
     from .reels.encuadre import filtro_encuadre
@@ -474,6 +486,15 @@ def _titulos_detras(video, d, plan, info, a, encuadres, luts) -> list[dict]:
               f"color {color}, cabeza en la fila {techo}")
         out.append({**x, "png": png, "inicio": local0, "fin": local1, "mascara": m,
                     "mascara_desde": t["inicio"] - 0.5})
+    for x in dt.ubicar([f.split() for f in arcos], palabras, plan["tramos"]):
+        from .podcast.trailer import dibujar
+        from .reels.subtitulos import publico_minimo
+        t, fps = plan["tramos"][x["tramo"]], round(info["video"].get("fps") or 30, 3)
+        m = persona(video, info, t["inicio"] - 0.5, t["fin"] + 0.5, d / f"persona_{t['inicio']:.2f}_v2.mkv")
+        capa = dibujar("Arco", {"desde": round((x["inicio"] - x["desde_tramo"]) * fps), "tinta": "#3A2A20", "acento": "#A3553A"},
+                       round((t["fin"] - t["inicio"]) * fps), d / "arco.mov", alfa=True, publico=publico_minimo([]))
+        out.append({**x, "png": capa, "indices": [], "inicio": 0.0, "fin": t["fin"] - t["inicio"], "corte": True,
+                    "mascara": m, "mascara_desde": t["inicio"] - 0.5})
     dt.guardar(out and [{k2: str(v2) if isinstance(v2, Path) else v2 for k2, v2 in o.items()} for o in out]
                or [], d / "detras.json")
     return out
@@ -751,6 +772,9 @@ def main(argv=None):
     s.add_argument("--nivel-musica", type=float, default=-20,
                    help="nivel de la música de Hofman en dBFS antes de mezclar (más alto = se oye más; antes -27)")
     s.add_argument("--cierre", type=float, nargs="?", const=4.5, help="tarjeta final de N segundos (cierre.txt)")
+    s.add_argument("--cierre-video", help="cierre ya animado (video): va completo al final, con la música del reel")
+    s.add_argument("--acercar", type=float, default=1.14,
+                   help="cuánto puede acercarse el encuadre para no dejar aire encima del pelo (1 = nada)")
     s.add_argument("--estilo", help="estilo de subtítulos de estilos/ (p. ej. old-money); por defecto, el de la marca")
     s.add_argument("--punch", type=float, default=1.0,
                    help="zoom fijo en tramos alternos (1 = sin zoom). Los zooms animados van en zooms.txt")

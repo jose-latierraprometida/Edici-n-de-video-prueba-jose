@@ -59,14 +59,16 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
     for x in detras or []:
         t = tramos[x["tramo"]]
         x = dict(x, _png=entradas.count("-i"))
-        entradas += ["-loop", "1", "-framerate", str(v.get("fps") or 30), "-t", f"{t['fin'] - t['inicio']:.3f}",
-                     "-i", str(x["png"])]
+        if Path(x["png"]).suffix == ".png":
+            entradas += ["-loop", "1", "-framerate", str(v.get("fps") or 30), "-t", f"{t['fin'] - t['inicio']:.3f}"]
+        entradas += ["-i", str(x["png"])]                    # imagen quieta o dibujo animado del largo del tramo
         x["_masc"] = entradas.count("-i")
         entradas += ["-ss", f"{t['inicio'] - x['mascara_desde']:.3f}", "-t", f"{t['fin'] - t['inicio']:.3f}",
                      "-i", str(x["mascara"])]
         por_tramo[x["tramo"]] = x
     color = cadena_color(luts, v.get("matriz"), v.get("rango"))
     partes = []
+    ritmo = f"{v.get('fps') or 30:.3f}"       # todas las piezas al mismo ritmo: con uno distinto, el cierre entraba tarde
     for i, t in enumerate(tramos):
         d = t["fin"] - t["inicio"]
         extra = ""
@@ -80,8 +82,9 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
         if i in por_tramo:
             from .detras import ENTRA, SALE
             x = por_tramo[i]
-            fades = f"fade=t=in:st={x['inicio']:.3f}:d={ENTRA}:alpha=1"
-            if not x["corte"]:
+            anima = Path(x["png"]).suffix != ".png"
+            fades = f"setpts=PTS-STARTPTS,scale={aw}:{ah}" if anima else f"fade=t=in:st={x['inicio']:.3f}:d={ENTRA}:alpha=1"
+            if not x["corte"] and not anima:
                 fades += f",fade=t=out:st={x['fin'] - SALE:.3f}:d={SALE}:alpha=1"
             # fondo → título → persona (la misma imagen, recortada con su máscara) encima
             partes.append(f"[{i}:v]setpts=PTS-STARTPTS,{color}{extra},format=yuv444p10le,split=2[vb{i}][vp{i}]")
@@ -89,14 +92,15 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
             partes.append(f"[vb{i}][ti{i}]overlay=0:0:format=yuv444p10[vbt{i}]")
             partes.append(f"[{x['_masc']}:v]setpts=PTS-STARTPTS,scale={sw}:{sh},format=gray{extra}[pm{i}]")
             partes.append(f"[vp{i}][pm{i}]alphamerge[pa{i}]")
-            partes.append(f"[vbt{i}][pa{i}]overlay=0:0:format=yuv444p10[vt{i}]")
+            partes.append(f"[vbt{i}][pa{i}]overlay=0:0:format=yuv444p10,fps={ritmo},trim=duration={d:.3f},setpts=PTS-STARTPTS[vt{i}]")
         else:
-            partes.append(f"[{i}:v]setpts=PTS-STARTPTS,{color}{extra}[vt{i}]")
+            partes.append(f"[{i}:v]setpts=PTS-STARTPTS,{color}{extra},fps={ritmo}[vt{i}]")
         if t.get("archivo"):
             partes.append(f"[{i}:a]asetpts=PTS-STARTPTS[at{i}]")
             continue
+        calla = min(t.get("calla", t["fin"]) - t["inicio"], d)       # `calla`: la imagen sigue y el sonido de la toma se apaga
         partes.append(f"[{i}:a]asetpts=PTS-STARTPTS,{voz + ',' if voz else ''}"
-                      f"afade=t=in:d={FUNDIDO},afade=t=out:st={max(d - FUNDIDO, 0):.3f}:d={FUNDIDO}[at{i}]")
+                      f"afade=t=in:d={FUNDIDO},afade=t=out:st={max(calla - FUNDIDO, 0):.3f}:d={FUNDIDO}[at{i}]")
         if usar_mascara:
             partes.append(f"[{base_m + i}:v]setpts=PTS-STARTPTS,format=yuv444p,scale={sw}:{sh}{extra}[mt{i}]")
     partes.append("".join(f"[vt{i}][at{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=1[vc][ac]")
@@ -132,10 +136,10 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
         entradas += ["-i", str(tarjeta)]
         d0 = f"{sum(t['fin'] - t['inicio'] for t in tramos):.3f}"
         # último fotograma congelado, desenfocado y oscurecido; la tarjeta encima
-        partes.append(f"{fuente}tpad=stop_mode=clone:stop_duration={dc:.3f},split[ca][cb];"
+        partes.append(f"{fuente}fps={ritmo},tpad=stop_mode=clone:stop_duration={dc:.3f},split[ca][cb];"
                       f"[cb]gblur=sigma={max(aw, ah) * 0.015:.1f},eq=brightness=-0.24:contrast=0.85:saturation=0.75[cbl];"
                       f"[ca][cbl]overlay=enable='gte(t,{d0})'[cv1];"
-                      f"[{idx_t}:v]scale={aw}:{ah},setpts=PTS+{d0}/TB[ct];"
+                      f"[{idx_t}:v]scale={aw}:{ah},format=yuva444p10le,fade=t=in:d=0.4:alpha=1,setpts=PTS+{d0}/TB[ct];"
                       f"[cv1][ct]overlay=0:0:format=auto:eof_action=pass[vcier]")
         partes.append(f"[ac]apad=pad_dur={dc:.3f}[acier]")
         fuente, audio = "[vcier]", "[acier]"
@@ -146,6 +150,7 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
     if rapido:
         partes[-1] = f"{fuente}scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vo]"
     salida.parent.mkdir(parents=True, exist_ok=True)
+    enc = [*enc, "-t", f"{sum(t['fin'] - t['inicio'] for t in tramos) + (cierre[1] if cierre else 0):.3f}"]
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *entradas,
            "-filter_complex", ";".join(partes), "-map", "[vo]", "-map", audio, *enc,
            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
