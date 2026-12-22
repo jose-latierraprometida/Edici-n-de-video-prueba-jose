@@ -140,7 +140,10 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - **Siempre lleva subtítulos y animaciones** (Jose, 22 dic 2026). Si algo que se espera falta en una versión, decírselo de una vez.
 - Animaciones a los lados de la persona, escritas en el momento en que dice la palabra, solo con ideas que ella dice; nunca encima de ella. Mientras
   hay texto a los lados, los subtítulos descansan. El diseño se aprueba en foto antes de animar.
-- Color: con cuerpo pero sin pasarse; se aprobó un punto medio con muy poquito mist y glow.
+- Color: la persona conserva su color y el cuerpo extra va solo al fondo (hojas, pasto), con su silueta calculada plano por plano. Nunca profundidad falsa.
+- Para que parezca cámara de cine: los blancos llegan a un blanco cálido (un tope los deja grises), sin sombras fuertes sobre el pasto, hojas con menos
+  filo pero enfocadas, grano fino y un halo cálido mínimo. Revisar si el LOG quemó la luz: lo quemado no se recupera, y se le dice a Jose.
+- Todo el color se hace desde la toma original en un solo paso. Los trabajos largos se guardan por plano: si se apaga el Mac, siguen donde iban.
 
 ## Qué es de todos y qué es de cada marca
 - **De todos (este archivo):** cómo se corta, se encuadra, se limpia la voz, se igualan las pieles, se mezcla, se dan los tiempos y se revisa.
