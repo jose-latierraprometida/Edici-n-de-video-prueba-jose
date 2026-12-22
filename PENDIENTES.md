@@ -7,7 +7,9 @@ Render de referencia: `reel render IMG_3900.mov --vertical --subtitulos --cierre
 
 Reglas de edición de Jose: ver `CLAUDE.md` (ORGÁNICO y CINEMATOGRÁFICO).
 
-## En espera, en este orden (decidido por Jose el 21 dic 2026: primero el reel de Diana)
+## Hecho: reel de testimonio de Coloreando Corazones, aprobado por Jose el 21 dic 2026 (versión 18)
+
+## Sigue, en este orden
 
 1. **Intro del episodio 2, voces:** «decido» (segundo 41) no termina. Revisar con espectrograma el final de TODAS las frases del
    intro, la entrada y el paso a la cocina; no fiarse de los tiempos de Whisper.
@@ -19,8 +21,7 @@ Reglas de edición de Jose: ver `CLAUDE.md` (ORGÁNICO y CINEMATOGRÁFICO).
 
 ## Hoja de ruta (en orden)
 
-1. **Revisar la prueba de 15 s de Diana** (Jose). Inicio con voz, cortes orgánicos, sin desenfoque,
-   solo música, zoom A en «sanación», título «Coloreando / Corazones» detrás de Diana.
+1. ~~Reel de testimonio~~: aprobado.
 2. **Render completo y medir el tiempo** en el Mac: total, fps, veces la duración, tiempo por paso y
    memoria máxima. Comparar con la nube (12 min 52 s, ~4 fps).
 3. **Acabado de la entrega:**

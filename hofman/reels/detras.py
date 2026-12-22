@@ -32,6 +32,13 @@ def leer(ruta: Path) -> list[list[str]]:
     return out
 
 
+def arco_de(marca: dict, arcos: list[str]) -> dict:
+    """Los colores del arco están en la marca que lo tiene como símbolo. A otra marca no se le presta."""
+    if arcos and not marca.get("arco"):
+        raise SystemExit(f"El arco con sol es un símbolo propio de otra marca: {marca.get('nombre', 'este proyecto')} no lo tiene en marca.toml ([arco]).")
+    return {k: marca["arco"][k] for k in ("tinta", "acento")} if arcos else {}
+
+
 def leer_arcos(ruta: Path) -> list[str]:
     """«arco: frase»: un arco y un sol de línea que se dibujan detrás de la persona desde esa frase."""
     ls = ruta.read_text(encoding="utf-8").splitlines() if ruta.exists() else []

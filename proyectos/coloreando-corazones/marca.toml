@@ -1,12 +1,12 @@
 # Coloreando Corazones (@coloreando_corazones). Estilo Old Money, elegido por Jose el 17-dic-2026.
-# Referencia: portadas del podcast en Canva (serif elegante en marfil y durazno). Colores por confirmar con la marca.
+# Todo lo de esta carpeta es EXCLUSIVO de la marca. Las reglas, explicadas, en REGLAS.md.
 nombre = "Coloreando Corazones"
 look = "old-money"
 
 [tipografia]
 titulos = "Google Sans"   # pedido de Jose (17-dic-2026), antes Playfair Display
 cuerpo = "Google Sans"
-acento = "Pinyon Script"
+acento = "Pinyon Script"   # solo de reserva: lo acentuado se dibuja en Raíz (acento_js)
 # Raíz, la letra propia de la marca (repositorio coloreando-corazones, tipografia/lettering.js). Solo MAYÚSCULAS y textos cortos.
 detras_js = "raiz.js"             # va en fuentes/, que no se sube
 detras_nombre = "Raiz"
@@ -16,14 +16,16 @@ detras_junta = 0.36
 detras_opciones = { weight = 17, edge = 0.10, wobble = 1.1, grain = 0.5 }   # borde limpio, como en el cierre del retiro
 detras_color = "#2B2420"          # tinta café de la marca
 
-[colores]
-marfil = "#F3EFE6"
-durazno = "#EBC9A8"
-dorado = "#C9B48A"
-camel = "#B89B72"
-verde_bosque = "#2F3E2E"
-vino = "#5C1A1B"
-negro = "#141414"
+[colores]                 # oficiales, dados por Jose (21-dic-2026)
+crema = "#EDE7D6"         # papel crema
+tinta = "#2B2420"
+tostado = "#6B5D4C"
+terracota = "#9B5137"
+durazno = "#F6D9A8"       # crema cálido (Hofman busca el acento claro con este nombre)
+
+[arco]                    # símbolo exclusivo de esta marca: sin esta sección, `arco:` en detras.txt no se dibuja
+tinta = "#3A2A20"
+acento = "#A3553A"
 
 [subtitulos]
 estilo = "old-money"   # estilos/old-money.toml; lo de abajo lo ajusta para la marca

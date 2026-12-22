@@ -21,3 +21,12 @@ def test_color_legible_elige_contraste(tmp_path):
     f = tmp_path / "cielo.png"
     Image.new("RGB", (100, 100), (230, 230, 228)).save(f)
     assert dt.color_legible(f, {"marfil": "#F3EFE6", "negro": "#141414"}, (0, 0, 100, 100)) == "#141414"
+
+
+def test_el_arco_no_se_presta_a_otra_marca():
+    import pytest
+    from hofman.reels.detras import arco_de
+    assert arco_de({"arco": {"tinta": "#111111", "acento": "#222222"}}, ["una frase"]) == {"tinta": "#111111", "acento": "#222222"}
+    assert arco_de({"nombre": "Otra"}, []) == {}
+    with pytest.raises(SystemExit):
+        arco_de({"nombre": "Otra"}, ["una frase"])

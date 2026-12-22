@@ -1,0 +1,44 @@
+# Coloreando Corazones: reglas propias
+
+**Todo lo de este archivo es exclusivo de esta marca.** No se usa en ningún otro cliente. Lo que vale para todos está en `CLAUDE.md`.
+Aprobado por Jose el 21 dic 2026 con el reel de testimonio (retiro «Sanación del Niño Interior»).
+
+## Letra
+- **Raíz**, letra propia: títulos, palabras acentuadas de los subtítulos, cinta y cierre. Solo MAYÚSCULAS y textos cortos (Ñ, tildes, números y &).
+  No es fuente instalable: `fuentes/raiz.js` (no se sube), del repositorio coloreando-corazones, `tipografia/lettering.js`.
+- **Google Sans**: palabras pequeñas de los subtítulos, minúsculas y textos largos.
+- Descartadas por Jose en los reels: Playfair, Fraunces y Pinyon Script. Ninguna otra letra sin preguntarle.
+
+## Colores
+| Color | Código | Uso |
+|---|---|---|
+| Papel crema | `#EDE7D6` | fondo del cierre, texto de la cinta |
+| Tinta café | `#2B2420` | títulos, fondo de la cinta |
+| Gris tostado | `#6B5D4C` | textos secundarios |
+| Terracota | `#9B5137` | acento sobre papel |
+| Crema cálido | `#F6D9A8` | la fecha en la cinta |
+
+Sobre video, el trazo bajo la palabra acentuada va en `#C9714F` y el solecito de la cinta en `#C9785A`: el terracota oficial se pierde en lo oscuro.
+
+## Símbolos y concepto
+- **El arco doble con el sol** es de esta marca. Se dibuja detrás de la persona en la frase más emotiva (`arco: frase` en `detras.txt`) y se vuelve el cierre.
+- **Papel** crema con textura, y la información que se escribe a mano, con roce de lápiz suave.
+- **Trazo terracota** a mano bajo la palabra acentuada. **Solecito** entre los textos de la cinta.
+- El nombre «COLOREANDO CORAZONES» aparece grande detrás de la persona cuando lo dice.
+
+## Cierre
+- Se usa el que manda Jose, con su información tal cual. Al cambiarlo: medir otra vez el arco y los tiempos de cada renglón, y alargar o acortar la música.
+- Transición: la toma entera se va en luz desde el sol, el arco se queda quieto y «RETIRO» empieza a escribirse.
+- Retiro de un día: las fechas van con «o» («26 o 27»), igual en la cinta y en el cierre.
+
+## Imagen
+- Look `old-money` con la piel corregida por persona (`piel.cube`), porque ese look la deja verdosa.
+- Sombra difuminada solo desde abajo, `velo = 0.78`; sombra de letras suave, `sombra_fuerza = 1.4`.
+
+## Sonido
+- Piano en re mayor con cuerdas muy suaves; destellos del mismo piano en las palabras acentuadas.
+- Pajaritos reales de jardín a -46 dB, y más lejos en el cierre.
+
+## Palabras
+- Voz natural de quien guía los retiros, sin lenguaje de publicista ni frases tipo «no es X, es Y».
+- La medicina se nombra solo en la página del retiro, nunca en pauta, y sin promesas clínicas.

@@ -505,6 +505,7 @@ def _titulos_detras(video, d, plan, info, a, encuadres, luts) -> list[dict]:
               f"color {color}, cabeza en la fila {techo}")
         out.append({**x, "png": png, "inicio": local0, "fin": local1, "mascara": m,
                     "mascara_desde": t["inicio"] - 0.5})
+    simbolo = dt.arco_de(proy.cargar(a.proyecto).marca, arcos)
     for x in dt.ubicar([f.split() for f in arcos], palabras, plan["tramos"]):
         from .podcast.trailer import dibujar
         from .reels.subtitulos import publico_minimo
@@ -512,7 +513,7 @@ def _titulos_detras(video, d, plan, info, a, encuadres, luts) -> list[dict]:
         m = persona(video, info, t["inicio"] - 0.5, t["fin"] + 0.5, d / f"persona_{t['inicio']:.2f}_v2.mkv")
         portal = _portal(d)
         arco = {"medidas": portal["medidas"]} if portal else {}
-        capa = dibujar("Arco", {"desde": round((x["inicio"] - x["desde_tramo"]) * fps), "tinta": "#3A2A20", "acento": "#A3553A", **arco},
+        capa = dibujar("Arco", {"desde": round((x["inicio"] - x["desde_tramo"]) * fps), **simbolo, **arco},
                        round((t["fin"] - t["inicio"]) * fps), d / "arco.mov", alfa=True, publico=publico_minimo([]))
         out.append({**x, "png": capa, "indices": [], "inicio": 0.0, "fin": t["fin"] - t["inicio"], "corte": True,
                     "mascara": m, "mascara_desde": t["inicio"] - 0.5})

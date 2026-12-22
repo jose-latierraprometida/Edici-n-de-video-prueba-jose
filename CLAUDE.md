@@ -46,7 +46,7 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 **Textos en pantalla**
 - La palabra pequeña que va antes de la grande se pega encima de ella y arranca donde ella arranca; nunca sola y separada.
 - Sombra suave en las palabras pequeñas: la fuerte es solo de la palabra grande, nunca dos sombras juntas.
-- La palabra acentuada puede ir en la letra propia de la marca (`acento_js` en `marca.toml`, la misma del título y el cierre).
+- Título, palabra acentuada y cierre hablan con la misma letra: la de la marca.
 - La palabra con fuerza se queda; un «y» o un «que» nunca se queda solo. Cada subtítulo sale cuando la palabra suena de verdad.
 - Títulos grandes detrás de la persona: se leen completos. Probar la letra en imagen quieta antes de armar.
 **Color**
@@ -97,31 +97,32 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - `tomas leer CARPETA`, mirar la hoja de contacto, `tomas describir`, y luego `tomas buscar CARPETA "manos picando cebolla"`.
 - `pista parte CANCION --dur 30`: por dónde debe entrar la canción. En los reels lo hace solo si no se pasa `--pista-desde`.
 
-## Reel con palabra grande y arco (reel de testimonio, 21 dic 2026)
-- `animacion = "cine"` en la marca: en `acentos.txt`, `pequeño > GRANDE < pequeño abajo`. Que no quede una palabra suelta en pantalla.
-- `detras.txt`: `arco: frase` dibuja un arco con sol detrás de la persona (es el concepto de Coloreando Corazones, no de otras marcas).
-- En `plan.json`, por tramo: `cerca` (1.1 disimula el salto de una pausa quitada) y `calla` (la imagen sigue, el sonido de la toma se apaga; un segundo o una lista de ratos `[desde, hasta]`).
-- `--cierre-video ARCHIVO` pone un cierre ya hecho; `--acercar` quita aire de arriba.
-- Música: `hofman/sonido/instrumento.py` toca una partitura con el piano instalado en el Mac (XV-5080). Los efectos salen del mismo piano, en el acorde que suena.
+## Qué es de todos y qué es de cada marca
+- **De todos (este archivo):** cómo se corta, se encuadra, se limpia la voz, se igualan las pieles, se mezcla, se dan los tiempos y se revisa.
+- **De cada marca (`proyectos/<marca>/REGLAS.md` y `marca.toml`):** letra, colores, símbolos, concepto, cierre, música y palabras.
+  Leer el `REGLAS.md` de la marca ANTES de editarle algo. Marca nueva: copiar `_plantilla` y llenarla con lo que Jose diga, no con lo de otro cliente.
+- **Exclusivo de Coloreando Corazones, nunca en otra marca:** la letra Raíz, el arco con sol, el papel crema con escritura a mano, el trazo y los
+  colores terracota, el solecito de la cinta, el piano con pajaritos y su cierre del retiro. (El arco no se dibuja si la marca no trae `[arco]`.)
+- Las **herramientas** sí sirven a cualquiera, con la letra y los colores de su marca: palabra grande, título de detrás, cinta, sombra de abajo, ambiente, cierre en video.
 
-- `portal.json` en la carpeta del reel: el arco de detrás se vuelve el cierre (`solape`, `medidas`). La toma entera se va en luz poco a poco;
-  nunca papel detrás de la persona recortada: se ve pegada (Jose lo rechazó).
-- `piel.cube` en la carpeta del reel: corrige la piel de esa persona encima del look (el `old-money` la deja verdosa: medir el tono).
-  Medir por zonas (frente, mejillas, mentón, cuello): el promedio de la cara escondió una frente y un cuello verdosos (tono 58-61; pareja: 48-52).
-- Letra del título de detrás: `[tipografia] detras`, `detras_peso`, `detras_color` en la marca; con listas, una letra por renglón (`detras_ancho`, `detras_espacio`, `detras_asoma`, `detras_junta`).
-- **Coloreando Corazones titula con Raíz**, su letra propia (`detras_js`, `detras_nombre`; `detras.dibujar_js`): solo MAYÚSCULAS y textos cortos.
-  El `.js` va en `fuentes/` (repositorio coloreando-corazones, `tipografia/lettering.js`). Minúsculas y textos largos: Google Sans.
-- `hofman/sonido/escritura.py`: roce de lápiz por letra, con grabación real de papel.
-- **Cinta que pasa** (última fecha, cupos): `reels/cinta.py`, `dibujar` (con la letra de la marca) y `poner` encima del reel terminado, con el sonido
-  copiado tal cual. Va arriba del título (y = 80), 4 px por cuadro; una «o» entre números, pequeña, para que no parezca un cero. La fecha de la cinta
-  debe decir lo mismo que el cierre.
-- **Sombra de abajo** (`velo` en la marca, 0 a 1): difuminada solo desde el borde inferior, sin esquinas y sin llegar a la cara; va debajo de las letras.
-- **Ambiente real** (`sonido/ambiente.py`, pájaros de jardín): muy bajito (-46 dB), solo los cantos, sin soplido ni cantos ásperos repetidos.
-- Cierre nuevo de un cliente: volver a medir su arco (`medidas`), los tiempos de cada renglón y la duración de la música.
-- **Criterio con el tiempo en pantalla:** la palabra con fuerza («heridas») se queda; un «y», «que» o «para» nunca ocupa solo la pantalla
-  ni cierra un renglón. Leer la lista de subtítulos con sus tiempos antes de armar.
+## Reel de testimonio: herramientas para cualquier marca
+- `animacion = "cine"` en la marca: en `acentos.txt`, `pequeño > GRANDE < pequeño abajo`. Que no quede una palabra suelta en pantalla.
+- En `plan.json`, por tramo: `cerca` (1.2 o más) y `calla` (la imagen sigue, el sonido de la toma se apaga; un segundo o una lista de ratos `[desde, hasta]`).
+- `--cierre-video ARCHIVO` pone un cierre ya hecho; `--acercar` quita aire de arriba. `portal.json` (`solape`, `medidas`) funde la última toma con el cierre:
+  la toma entera se va en luz; nunca papel detrás de la persona recortada, porque se ve pegada.
+- Cierre nuevo de un cliente: volver a medir sus formas, los tiempos de cada renglón y la duración de la música. Sus letras pequeñas deben leerse en un celular.
+- `piel.cube` en la carpeta del reel corrige la piel de esa persona encima del look, medida por zonas (tono 58-61 = verdosa; pareja = 48-52).
+- Título de detrás: `[tipografia] detras`, `detras_peso`, `detras_color`, `detras_ancho`, `detras_asoma`, `detras_junta`; con listas, una letra por renglón.
+  Si la letra de la marca no es una fuente sino un dibujo: `detras_js` y, para la palabra acentuada, `acento_js`.
+- **Cinta que pasa** (última fecha, cupos): `reels/cinta.py`, `dibujar` y `poner` encima del reel terminado, con el sonido copiado tal cual. Arriba del
+  título (y = 80), 4 px por cuadro; una «o» entre números, pequeña. La fecha debe decir lo mismo que el cierre. Probarla en borrador en Instagram.
+- **Sombra de abajo** (`velo`, 0 a 1): difuminada solo desde el borde inferior, sin esquinas y sin llegar a la cara; va debajo de las letras.
+- **Ambiente real** (`sonido/ambiente.py`): muy bajito (-46 dB), solo lo que va con el lugar, sin soplido ni sonidos ásperos que se repiten.
+- Música: `sonido/instrumento.py` toca una partitura con el piano instalado en el Mac. Los efectos, en el acorde que suena. `sonido/escritura.py`: roce de lápiz real.
+- **Criterio con el tiempo en pantalla:** la palabra con fuerza se queda; un «y», «que» o «para» nunca ocupa solo la pantalla ni cierra un renglón.
+  Leer la lista de subtítulos con sus tiempos antes de armar.
 - **La última palabra de la persona («gracias») se oye y se lee**, aunque haya que apagar otras voces alrededor.
-- **Nunca un corte con cambio de plano y enseguida un zoom suave** (Jose lo vio mal en el reel de Diana).
+- **Nunca un corte con cambio de plano y enseguida un zoom suave.**
 
 ## Color
 - Cada persona se iguala consigo misma entre cámaras; nunca llevar pieles distintas al mismo tono.
