@@ -14,6 +14,7 @@ export type EstiloSubtitulos = {
   borde: number;           // grosor del contorno en px
   sombra: boolean;
   sombra_fuerza?: number;
+  velo?: number;           // sombra difuminada desde abajo, 0 a 1
   posicion_y: number;      // 0 arriba, 1 abajo (centro del texto)
   mayusculas: boolean;
   animacion: "pop" | "cine" | "ninguna";

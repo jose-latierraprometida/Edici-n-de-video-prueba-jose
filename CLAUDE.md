@@ -115,6 +115,8 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - **Cinta que pasa** (última fecha, cupos): `reels/cinta.py`, `dibujar` (con la letra de la marca) y `poner` encima del reel terminado, con el sonido
   copiado tal cual. Va arriba del título (y = 80), 4 px por cuadro; una «o» entre números, pequeña, para que no parezca un cero. La fecha de la cinta
   debe decir lo mismo que el cierre.
+- **Sombra de abajo** (`velo` en la marca, 0 a 1): difuminada solo desde el borde inferior, sin esquinas y sin llegar a la cara; va debajo de las letras.
+- **Ambiente real** (`sonido/ambiente.py`, pájaros de jardín): muy bajito (-42 dB), solo los cantos, sin soplido ni cantos ásperos repetidos.
 - Cierre nuevo de un cliente: volver a medir su arco (`medidas`), los tiempos de cada renglón y la duración de la música.
 - **Criterio con el tiempo en pantalla:** la palabra con fuerza («heridas») se queda; un «y», «que» o «para» nunca ocupa solo la pantalla
   ni cierra un renglón. Leer la lista de subtítulos con sus tiempos antes de armar.

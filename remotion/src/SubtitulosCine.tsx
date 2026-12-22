@@ -23,7 +23,10 @@ const mide = (texto: string, fuente: string) => { lienzo = lienzo || document.cr
 export const SubtitulosCine: React.FC<{ estilo: EstiloSubtitulos; grupos: Grupo[]; t: number; escala: number }> = ({ estilo: e, grupos, t, escala: k }) => {
   const g = grupos.find((x) => t >= x.inicio - ANTES && t < x.fin);
   // un velo muy suave abajo, para que el marfil se lea sobre ropa clara
-  const velo = <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(26,18,12,0) 50%, rgba(26,18,12,.34) 72%, rgba(26,18,12,.5) 100%)", opacity: va(t, 0, 0.6) }} />;
+  // sube difuminado desde abajo (curva suave, sin borde) y nunca llega a la cara; `velo` es su fuerza en el borde inferior
+  const fv = e.velo ?? 0.5;
+  const pasos = Array.from({ length: 11 }, (_, i) => { const u = i / 10; return `rgba(26,18,12,${(fv * u ** 1.25 * (1.25 - 0.25 * u)).toFixed(3)}) ${44 + 56 * u}%`; });
+  const velo = <AbsoluteFill style={{ background: `linear-gradient(180deg, ${pasos.join(", ")})`, opacity: va(t, 0, 0.6) }} />;
   if (!g) return <AbsoluteFill>{velo}</AbsoluteFill>;
   const fu = e.sombra_fuerza ?? 1;
   const sombra = `0 ${2 * k}px ${5 * k}px rgba(20,12,8,${Math.min(0.32 * fu, 0.8)}), 0 0 ${26 * k}px rgba(20,12,8,${Math.min(0.24 * fu, 0.6)})`;

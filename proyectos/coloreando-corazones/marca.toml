@@ -29,6 +29,7 @@ negro = "#141414"
 estilo = "old-money"   # estilos/old-money.toml; lo de abajo lo ajusta para la marca
 color_activo = "#EBC9A8"
 tamano = 74          # Google Sans se ve más grande que Playfair a igual tamaño
+velo = 0.78              # sombra difuminada solo desde abajo, para darle relevancia a la persona (Jose, 21-dic-2026)
 sombra_fuerza = 1.4   # suave (Jose, 21-dic-2026); el velo de abajo ya ayuda a leer sobre ropa blanca
 acento_escala = 3.1   # Pinyon Script es fina: más grande para que se lea
 acento_js = "raiz.js"      # las palabras acentuadas, en Raíz (idea de Jose, 21-dic-2026)
