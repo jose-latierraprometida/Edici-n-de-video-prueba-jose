@@ -7,8 +7,12 @@ look = "old-money"
 titulos = "Google Sans"   # pedido de Jose (17-dic-2026), antes Playfair Display
 cuerpo = "Google Sans"
 acento = "Pinyon Script"
-detras = "Fraunces"          # nombre de la marca detrás de la persona: fina y elegante (pedido de Jose, 21-dic-2026)
-detras_peso = 300
+detras = ["Pinyon Script", "Google Sans"]   # nombre de la marca detrás de la persona, idea de Jose (21-dic-2026)
+detras_peso = [400, 500]
+detras_ancho = [0.86, 0.74]       # cuánto del cuadro ocupa cada renglón
+detras_espacio = [0, -0.035]      # «Corazones» apenas más cerrado
+detras_asoma = 0.10               # que la cabeza no tape la «z»
+detras_junta = -0.10              # los dos renglones se encajan
 detras_color = "#3A2A20"
 
 [colores]

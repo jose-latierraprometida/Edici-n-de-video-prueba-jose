@@ -70,14 +70,18 @@ Hofman tiene dos palabras mayores: **ORGÁNICO y CINEMATOGRÁFICO**.
 ## Reel con palabra grande y arco (reel de testimonio, 21 dic 2026)
 - `animacion = "cine"` en la marca: en `acentos.txt`, `pequeño > GRANDE < pequeño abajo`. Que no quede una palabra suelta en pantalla.
 - `detras.txt`: `arco: frase` dibuja un arco con sol detrás de la persona (es el concepto de Coloreando Corazones, no de otras marcas).
-- En `plan.json`, por tramo: `cerca` (1.1 disimula el salto de una pausa quitada) y `calla` (la imagen sigue, el sonido de la toma se apaga).
+- En `plan.json`, por tramo: `cerca` (1.1 disimula el salto de una pausa quitada) y `calla` (la imagen sigue, el sonido de la toma se apaga; un segundo o una lista de ratos `[desde, hasta]`).
 - `--cierre-video ARCHIVO` pone un cierre ya hecho; `--acercar` quita aire de arriba.
 - Música: `hofman/sonido/instrumento.py` toca una partitura con el piano instalado en el Mac (XV-5080). Los efectos salen del mismo piano, en el acorde que suena.
 
-- `portal.json` en la carpeta del reel: el arco de detrás se llena de papel y se vuelve el cierre (`solape`, `llena`, `medidas`, `papel`).
+- `portal.json` en la carpeta del reel: el arco de detrás se vuelve el cierre (`solape`, `medidas`). La toma entera se va en luz poco a poco;
+  nunca papel detrás de la persona recortada: se ve pegada (Jose lo rechazó).
 - `piel.cube` en la carpeta del reel: corrige la piel de esa persona encima del look (el `old-money` la deja verdosa: medir el tono).
-- Letra del título de detrás: `[tipografia] detras`, `detras_peso`, `detras_color` en la marca.
+- Letra del título de detrás: `[tipografia] detras`, `detras_peso`, `detras_color` en la marca; con listas, una letra por renglón (`detras_ancho`, `detras_espacio`, `detras_asoma`, `detras_junta`).
 - `hofman/sonido/escritura.py`: roce de lápiz por letra, con grabación real de papel.
+- **Criterio con el tiempo en pantalla:** la palabra con fuerza («heridas») se queda; un «y», «que» o «para» nunca ocupa solo la pantalla
+  ni cierra un renglón. Leer la lista de subtítulos con sus tiempos antes de armar.
+- **La última palabra de la persona («gracias») se oye y se lee**, aunque haya que apagar otras voces alrededor.
 - **Nunca un corte con cambio de plano y enseguida un zoom suave** (Jose lo vio mal en el reel de Diana).
 
 ## Color

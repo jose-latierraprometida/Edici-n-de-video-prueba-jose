@@ -447,8 +447,7 @@ def _cierre(video: Path, d: Path, a) -> Path:
 
 
 def _portal(d: Path) -> dict:
-    """portal.json: el arco de detrás se vuelve el cierre. `medidas` del arco, `papel` que lo llena desde `llena` (segundo del
-    tramo) y `solape` (cuánto antes de acabar la toma empieza el cierre)."""
+    """portal.json: el arco de detrás se vuelve el cierre. `medidas` del arco y `solape` (cuánto antes de acabar la toma empieza el cierre)."""
     f = d / "portal.json"
     return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
 
@@ -467,7 +466,9 @@ def _titulos_detras(video, d, plan, info, a, encuadres, luts) -> list[dict]:
     palabras = palabras_en_salida(trans["palabras"], plan["tramos"])
     marca = proy.cargar(a.proyecto)
     letra = marca.marca.get("tipografia") or {}
-    fuente = ttf(letra.get("detras") or letra.get("titulos", "Google Sans"), letra.get("detras_peso", 700))
+    lista = lambda x: x if isinstance(x, list) else [x]
+    familias, pesos = lista(letra.get("detras") or letra.get("titulos", "Google Sans")), lista(letra.get("detras_peso", 700))
+    fuente = [ttf(f, pesos[min(i, len(pesos) - 1)]) for i, f in enumerate(familias)]      # una letra por renglón
     colores = (marca.marca.get("colores") or {"blanco": "#FFFFFF", "negro": "#141414"})
     w, h = (540, 960) if a.borrador else (1080, 1920)
     out = []
@@ -492,7 +493,9 @@ def _titulos_detras(video, d, plan, info, a, encuadres, luts) -> list[dict]:
                         + "," + filtro_encuadre(encuadres[k]) + (",scale=540:960" if a.borrador else ""),
                         str(foto)], check=True)
         color = letra.get("detras_color") or dt.color_legible(foto, colores, (0, int(0.08 * h), w, max(techo, int(0.3 * h))))
-        png = dt.dibujar(x["renglones"], fuente, w, h, color, techo, d / f"detras_{n}.png")
+        png = dt.dibujar(x["renglones"], fuente, w, h, color, techo, d / f"detras_{n}.png",
+                         letra.get("detras_ancho"), letra.get("detras_espacio"),
+                         letra.get("detras_asoma", 0.35), letra.get("detras_junta", 0.10))
         print(f"Título detrás: «{' / '.join(x['renglones'])}» de {x['inicio']:.2f} a {x['fin']:.2f} s, "
               f"color {color}, cabeza en la fila {techo}")
         out.append({**x, "png": png, "inicio": local0, "fin": local1, "mascara": m,
@@ -503,10 +506,10 @@ def _titulos_detras(video, d, plan, info, a, encuadres, luts) -> list[dict]:
         t, fps = plan["tramos"][x["tramo"]], round(info["video"].get("fps") or 30, 3)
         m = persona(video, info, t["inicio"] - 0.5, t["fin"] + 0.5, d / f"persona_{t['inicio']:.2f}_v2.mkv")
         portal = _portal(d)
-        arco = {"medidas": portal["medidas"], "papel": portal["papel"], "llena": round(portal["llena"] * fps)} if portal else {}
+        arco = {"medidas": portal["medidas"]} if portal else {}
         capa = dibujar("Arco", {"desde": round((x["inicio"] - x["desde_tramo"]) * fps), "tinta": "#3A2A20", "acento": "#A3553A", **arco},
-                       round((t["fin"] - t["inicio"]) * fps), d / "arco.mov", alfa=True, publico=publico_minimo([portal["papel"]] if arco else []))
-        out.append({**x, "png": capa, "indices": [], "ajustada": bool(arco), "inicio": 0.0, "fin": t["fin"] - t["inicio"], "corte": True,
+                       round((t["fin"] - t["inicio"]) * fps), d / "arco.mov", alfa=True, publico=publico_minimo([]))
+        out.append({**x, "png": capa, "indices": [], "inicio": 0.0, "fin": t["fin"] - t["inicio"], "corte": True,
                     "mascara": m, "mascara_desde": t["inicio"] - 0.5})
     dt.guardar(out and [{k2: str(v2) if isinstance(v2, Path) else v2 for k2, v2 in o.items()} for o in out]
                or [], d / "detras.json")

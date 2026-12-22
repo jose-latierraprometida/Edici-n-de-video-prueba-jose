@@ -106,6 +106,27 @@ def marcar_acentos(palabras: list[dict], acentos: list[list[str]]) -> list[dict]
     return palabras
 
 
+def callados(t: dict) -> list[list[float]]:
+    """Ratos del tramo sin sonido de la toma. `calla`: un segundo (desde ahí hasta el final) o una lista de [desde, hasta]."""
+    c = t.get("calla")
+    return [] if c is None else c if isinstance(c, list) else [[c, t["fin"]]]
+
+
+ENLACES = set("y e o que de del en con a al el la los las un una muy mi tu su por para se es".split())
+CONECTOR = 0.22          # un «y» o un «para» estirado sobre una pausa no ocupa la pantalla mientras no se dice lo que sigue
+MIN_ACENTO = 1.5         # una palabra grande necesita este tiempo para leerse y sentirse
+
+
+def con_criterio(palabras: list[dict]) -> list[dict]:
+    """Una palabra corta que Whisper estiró sobre un silencio aparece justo antes de la siguiente, no sola en pantalla."""
+    out = [dict(w) for w in palabras]
+    for w, sig in zip(out, out[1:]):
+        letras = len(_clave(w["texto"]))
+        if letras <= 4 and w["fin"] - w["inicio"] > 0.45 and sig["inicio"] - w["fin"] < 0.1:
+            w["inicio"] = round(w["fin"] - CONECTOR - 0.04 * letras, 3)
+    return out
+
+
 def palabras_en_salida(palabras: list[dict], tramos: list[dict]) -> list[dict]:
     """Pasa las palabras de la transcripción al tiempo del video ya cortado."""
     # Cada palabra va al tramo donde cae su punto medio. Si el medio cae en un hueco que el motor
@@ -141,7 +162,7 @@ def palabras_en_salida(palabras: list[dict], tramos: list[dict]) -> list[dict]:
                     if solape(w, tramos[k]) <= 0 or k in listas:
                         k = None
                     break
-        if k is not None and medio < tramos[k].get("calla", tramos[k]["fin"]):     # donde el tramo calla, tampoco hay subtítulo
+        if k is not None and not any(a <= medio < b for a, b in callados(tramos[k])):     # donde el tramo calla, tampoco hay subtítulo
             mejor[i] = k
     out, offset = [], 0.0
     for k, t in enumerate(tramos):
@@ -159,6 +180,7 @@ def palabras_en_salida(palabras: list[dict], tramos: list[dict]) -> list[dict]:
 
 def agrupar(palabras: list[dict], max_palabras=3, max_letras=18, pausa_corte=0.35, duracion=None) -> list[dict]:
     grupos, actual = [], []
+    palabras = con_criterio(palabras)
     for i, w in enumerate(palabras):
         if actual and actual[-1].get("acento") != w.get("acento"):
             grupos.append(actual)  # una frase de acento va sola en pantalla
@@ -171,15 +193,21 @@ def agrupar(palabras: list[dict], max_palabras=3, max_letras=18, pausa_corte=0.3
             pausa = w["inicio"] - actual[-1]["fin"]
             cierre = actual[-1]["texto"][-1:] in ".,;:!?…"
             otra_parte = actual[-1].get("parte") != w.get("parte")  # no juntar partes del guion
-            if len(actual) >= max_palabras or letras > max_letras or pausa > pausa_corte or cierre or otra_parte:
+            corta = pausa > pausa_corte or cierre or otra_parte
+            if len(actual) >= max_palabras or letras > max_letras or corta:
+                pasa = []                    # «que», «y muy»… se van con lo que sigue: nunca cierran un renglón
+                while not corta and len(actual) > 1 and _clave(actual[-1]["texto"]) in ENLACES:
+                    pasa.insert(0, actual.pop())
                 grupos.append(actual)
-                actual = []
+                actual = pasa
         actual.append(w)
     if actual:
         grupos.append(actual)
     out = []
     for i, g in enumerate(grupos):
         fin = g[-1]["fin"] + 0.35
+        if g[0].get("acento"):               # la palabra grande se queda si después hay una pausa
+            fin = max(fin, next((w["inicio"] for w in g if not w.get("chica")), g[0]["inicio"]) + MIN_ACENTO)
         if i + 1 < len(grupos):
             fin = min(fin, grupos[i + 1][0]["inicio"])
         if duracion:

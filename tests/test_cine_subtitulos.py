@@ -65,3 +65,30 @@ def test_donde_el_tramo_calla_no_hay_subtitulo():
     w = [{"texto": "hola", "inicio": 0.2, "fin": 0.6}, {"texto": "gracias", "inicio": 2.2, "fin": 2.6}]
     assert [x["texto"] for x in st.palabras_en_salida(w, [{"inicio": 0, "fin": 3, "calla": 2.0}])] == ["hola"]
     assert len(st.palabras_en_salida(w, [{"inicio": 0, "fin": 3}])) == 2
+
+
+def test_la_palabra_grande_se_queda_y_la_y_no_aparece_sola():
+    w = [{"texto": "heridas", "inicio": 1.0, "fin": 1.3, "acento": 1}, {"texto": "y", "inicio": 1.3, "fin": 3.0},
+         {"texto": "aprender", "inicio": 3.0, "fin": 3.4}]
+    g = st.agrupar(w, 4, 22)
+    assert g[0]["fin"] >= 2.5 and g[1]["inicio"] > 2.6
+
+
+def test_un_enlace_no_cierra_el_renglon():
+    w = [{"texto": t, "inicio": i * .3, "fin": i * .3 + .3} for i, t in enumerate("muy feliz y muy agradecida".split())]
+    assert [" ".join(p["texto"] for p in g["palabras"]) for g in st.agrupar(w, 4, 22)] == ["muy feliz", "y muy agradecida"]
+
+
+def test_calla_por_ratos():
+    assert st.callados({"inicio": 0, "fin": 9}) == [] and st.callados({"fin": 9, "calla": 5}) == [[5, 9]]
+    w = [{"texto": "voz", "inicio": 1, "fin": 1.4}, {"texto": "gracias", "inicio": 3, "fin": 3.5}]
+    assert [x["texto"] for x in st.palabras_en_salida(w, [{"inicio": 0, "fin": 5, "calla": [[.8, 2]]}])] == ["gracias"]
+
+
+def test_titulo_con_una_letra_por_renglon(tmp_path):
+    from PIL import Image, ImageFont
+    f = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", 10).path if __import__("os").path.exists(
+        "/System/Library/Fonts/Supplemental/Arial.ttf") else __import__("pytest").skip("sin fuente")
+    p = detras.dibujar(["Uno", "Dos"], [f, f], 540, 960, "#000000", 400, tmp_path / "t.png", [.8, .5], [0, -.03])
+    a, _, b, _ = Image.open(p).getbbox()
+    assert abs((b - a) - .8 * 540) < 12

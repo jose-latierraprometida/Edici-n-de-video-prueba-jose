@@ -86,13 +86,11 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
             fades = f"setpts=PTS-STARTPTS,scale={aw}:{ah}" if anima else f"fade=t=in:st={x['inicio']:.3f}:d={ENTRA}:alpha=1"
             if not x["corte"] and not anima:
                 fades += f",fade=t=out:st={x['fin'] - SALE:.3f}:d={SALE}:alpha=1"
-            # sobre un papel liso se ve el borde del recorte: la máscara se mete unos píxeles hacia la persona
-            ajuste = f",gblur=sigma={8 * aw / 1080:.1f},lut=y='clip((val-185)*4.6,0,255)'" if x.get("ajustada") else ""
             # fondo → título → persona (la misma imagen, recortada con su máscara) encima
             partes.append(f"[{i}:v]setpts=PTS-STARTPTS,{color}{extra},format=yuv444p10le,split=2[vb{i}][vp{i}]")
             partes.append(f"[{x['_png']}:v]format=yuva444p10le,{fades}[ti{i}]")
             partes.append(f"[vb{i}][ti{i}]overlay=0:0:format=yuv444p10[vbt{i}]")
-            partes.append(f"[{x['_masc']}:v]setpts=PTS-STARTPTS,scale={sw}:{sh},format=gray{extra}{ajuste}[pm{i}]")
+            partes.append(f"[{x['_masc']}:v]setpts=PTS-STARTPTS,scale={sw}:{sh},format=gray{extra}[pm{i}]")
             partes.append(f"[vp{i}][pm{i}]alphamerge[pa{i}]")
             partes.append(f"[vbt{i}][pa{i}]overlay=0:0:format=yuv444p10,fps={ritmo},trim=duration={d:.3f},setpts=PTS-STARTPTS[vt{i}]")
         else:
@@ -100,9 +98,12 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
         if t.get("archivo"):
             partes.append(f"[{i}:a]asetpts=PTS-STARTPTS[at{i}]")
             continue
-        calla = min(t.get("calla", t["fin"]) - t["inicio"], d)       # `calla`: la imagen sigue y el sonido de la toma se apaga
+        # `calla`: la imagen sigue y el sonido de la toma se apaga (del todo o por ratos)
+        from .subtitulos import callados
+        baja = "".join(f"*(1-clip(min((t-{a - t['inicio']:.3f})/.05,({b - t['inicio']:.3f}-t)/.05),0,1))" for a, b in callados(t))
+        ratos = f"asetnsamples=128,volume='1{baja}':eval=frame," if baja else ""
         partes.append(f"[{i}:a]asetpts=PTS-STARTPTS,{voz + ',' if voz else ''}"
-                      f"afade=t=in:d={FUNDIDO},afade=t=out:st={max(calla - FUNDIDO, 0):.3f}:d={FUNDIDO}[at{i}]")
+                      f"{ratos}afade=t=in:d={FUNDIDO},afade=t=out:st={max(d - FUNDIDO, 0):.3f}:d={FUNDIDO}[at{i}]")
         if usar_mascara:
             partes.append(f"[{base_m + i}:v]setpts=PTS-STARTPTS,format=yuv444p,scale={sw}:{sh}{extra}[mt{i}]")
     partes.append("".join(f"[vt{i}][at{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=1[vc][ac]")
@@ -139,6 +140,10 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
         entradas += ["-i", str(tarjeta)]
         d0 = f"{sum(t['fin'] - t['inicio'] for t in tramos):.3f}"
         entra = f"{sum(t['fin'] - t['inicio'] for t in tramos) - solape:.3f}"
+        if solape:                               # la toma se va en luz: una copia suave y clara entra poco a poco
+            partes.append(f"{fuente}split[lz1][lz2];[lz2]gblur=sigma={aw * .016:.1f},eq=brightness=0.07:saturation=0.92,"
+                          f"format=yuva444p10le,fade=t=in:st={float(entra) - .3:.3f}:d=1.1:alpha=1[lz];[lz1][lz]overlay=0:0:format=yuv444p10[vluz]")
+            fuente = "[vluz]"
         # último fotograma congelado, desenfocado y oscurecido; la tarjeta encima
         partes.append(f"{fuente}fps={ritmo},tpad=stop_mode=clone:stop_duration={dc:.3f},split[ca][cb];"
                       f"[cb]gblur=sigma={max(aw, ah) * 0.015:.1f},eq=brightness=-0.24:contrast=0.85:saturation=0.75[cbl];"

@@ -68,30 +68,44 @@ def ubicar(titulos: list[list[str]], palabras: list[dict], tramos: list[dict]) -
     return out
 
 
-def dibujar(renglones: list[str], fuente: Path, w: int, h: int, color: str, techo: int, salida: Path) -> Path:
+def dibujar(renglones: list[str], fuente, w: int, h: int, color: str, techo: int, salida: Path,
+            anchos=None, espacios=None, asoma: float = 0.35, junta: float = 0.10) -> Path:
     """PNG transparente del tamaño del video con los renglones grandes, centrados, arriba.
-    `techo`: fila más alta a la que llega la cabeza; el título se apoya un poco detrás de ella."""
+    `techo`: fila más alta a la que llega la cabeza; el título se apoya un poco detrás de ella.
+    `fuente` puede ser una lista (una letra por renglón); `anchos`: cuánto del cuadro ocupa cada renglón;
+    `espacios`: interletrado de cada uno, en fracción del tamaño (-0.03 = apenas más cerrado);
+    `asoma`: qué parte del último renglón queda detrás de la cabeza; `junta`: aire entre renglones (negativo: se encajan)."""
     from PIL import Image, ImageDraw, ImageFont
-    def medir(tam):
-        f = ImageFont.truetype(str(fuente), tam)
-        cajas = [f.getbbox(r) for r in renglones]
-        return f, cajas
-    tam = 400
-    f, cajas = medir(tam)
-    mayor = max(c[2] - c[0] for c in cajas)
-    tam = int(tam * ANCHO_UTIL * w / mayor)
-    f, cajas = medir(tam)
-    alto_r = max(c[3] - c[1] for c in cajas)
-    inter = int(alto_r * 0.10)
-    bloque = len(renglones) * alto_r + (len(renglones) - 1) * inter
-    # el último renglón entra un 35 % detrás de la cabeza; nunca dentro de la zona de la interfaz
-    y0 = max(int(MARGEN_SUP * h), min(techo + int(0.35 * alto_r) - bloque, int(0.18 * h)))
+    n = len(renglones)
+    fuentes = list(fuente) if isinstance(fuente, (list, tuple)) else [fuente] * n
+    fuentes += [fuentes[-1]] * (n - len(fuentes))
+    esp = [*(espacios or []), *[0.0] * n][:n]
+
+    def tinta(texto, ruta, tam, e):              # el renglón ya dibujado y recortado a su tinta
+        f = ImageFont.truetype(str(ruta), tam)
+        im = Image.new("L", (int(f.getlength(texto) + 3 * tam), int(4 * tam)), 0)
+        d, x = ImageDraw.Draw(im), float(tam)
+        if e:
+            for k, c in enumerate(texto):
+                d.text((x, 1.2 * tam), c, font=f, fill=255)
+                x += f.getlength(texto[k:k + 2]) - f.getlength(texto[k + 1:k + 2]) + e * tam
+        else:
+            d.text((x, 1.2 * tam), texto, font=f, fill=255)
+        return im.crop(im.getbbox())
+
+    if anchos:
+        tams = [int(200 * a * w / tinta(r, f, 200, e).width) for r, f, e, a in zip(renglones, fuentes, esp, [*anchos, *[anchos[-1]] * n])]
+    else:
+        tams = [int(200 * ANCHO_UTIL * w / max(tinta(r, f, 200, e).width for r, f, e in zip(renglones, fuentes, esp)))] * n
+    lineas = [tinta(r, f, t, e) for r, f, t, e in zip(renglones, fuentes, tams, esp)]
+    inter = int(lineas[-1].height * junta)
+    bloque = sum(x.height for x in lineas) + (n - 1) * inter
+    # el último renglón entra un poco detrás de la cabeza; nunca dentro de la zona de la interfaz
+    y = max(int(MARGEN_SUP * h), min(techo + int(asoma * lineas[-1].height) - bloque, int(0.18 * h)))
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    for n, (r, c) in enumerate(zip(renglones, cajas)):
-        x = (w - (c[2] - c[0])) // 2 - c[0]
-        y = y0 + n * (alto_r + inter) - c[1]
-        d.text((x, y), r, font=f, fill=color)
+    for x in lineas:
+        img.paste(Image.new("RGBA", x.size, color), ((w - x.width) // 2, y), x)
+        y += x.height + inter
     img.save(salida)
     return salida
 
