@@ -61,3 +61,8 @@ Sobre video, el trazo bajo la palabra acentuada va en `#C9714F` y el solecito de
   cinta, chelo, cajita, marea, noche, camino. Diana conserva la suya, ya aprobada. Anotar qué mundo lleva cada reel para comparar resultados.
 - **Subtítulos «Poema»** (propuesta de Claude, pendiente de que Jose la apruebe): versos a la izquierda en Google Sans y la palabra importante
   escrita a mano en Raíz. Sin color de resaltado.
+
+## Símbolos en línea (familia del portal, 22 dic 2026, en prueba con Jose)
+- Línea crema con un toque terracota, detrás de la persona, dibujándose despacio al ritmo de la frase. Formas universales, sin copiar símbolos de ningún pueblo.
+- Espiral (el patrón que se repite), hilos (lo heredado), portal (el niño que espera), lunas (cerrar y empezar), brote (vida nueva), ondas (emoción), montañas (el lugar).
+- Pocos por video: cada aparición tiene que pesar. Nunca con forma de corona ni de cachos sobre la cabeza.
