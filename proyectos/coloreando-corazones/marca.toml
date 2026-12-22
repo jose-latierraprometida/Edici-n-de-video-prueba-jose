@@ -7,6 +7,9 @@ look = "old-money"
 titulos = "Google Sans"   # pedido de Jose (17-dic-2026), antes Playfair Display
 cuerpo = "Google Sans"
 acento = "Pinyon Script"
+detras = "Fraunces"          # nombre de la marca detrás de la persona: fina y elegante (pedido de Jose, 21-dic-2026)
+detras_peso = 300
+detras_color = "#3A2A20"
 
 [colores]
 marfil = "#F3EFE6"

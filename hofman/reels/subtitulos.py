@@ -141,7 +141,7 @@ def palabras_en_salida(palabras: list[dict], tramos: list[dict]) -> list[dict]:
                     if solape(w, tramos[k]) <= 0 or k in listas:
                         k = None
                     break
-        if k is not None:
+        if k is not None and medio < tramos[k].get("calla", tramos[k]["fin"]):     # donde el tramo calla, tampoco hay subtítulo
             mejor[i] = k
     out, offset = [], 0.0
     for k, t in enumerate(tramos):

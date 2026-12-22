@@ -1,6 +1,5 @@
 """Subtítulos con palabra grande, arcos detrás de la persona, tramos que callan y partituras."""
 import json
-import subprocess
 
 from hofman.reels import detras, subtitulos as st
 from hofman.reels.encuadre import planificar_encuadre
@@ -43,3 +42,26 @@ def test_partitura_ordena_y_pisa_el_pedal_antes_de_la_nota():
     en1 = [x[1] for x in e if abs(x[0] - 1.0) < 1e-6]
     assert en1 == [176, 144]
     assert max(x[3] for x in e) <= 127
+
+
+def test_escritura_suena_solo_mientras_se_escribe():
+    import numpy as np
+    from hofman.sonido.cine import SR
+    from hofman.sonido.escritura import trazos
+    y = trazos([("HOLA", .5, .9, 1)], 2, np.random.default_rng(1).normal(0, 1, SR))
+    fuerza = lambda a, b: float(np.abs(y[int(a * SR):int(b * SR)]).max())
+    assert y.shape == (2 * SR, 2) and fuerza(.45, 1) > .99
+    assert fuerza(0, .45) == 0 and fuerza(1.2, 2) == 0
+
+
+def test_portal_es_opcional(tmp_path):
+    from hofman.__main__ import _portal
+    assert _portal(tmp_path) == {}
+    (tmp_path / "portal.json").write_text(json.dumps({"solape": 1.0}))
+    assert _portal(tmp_path)["solape"] == 1.0
+
+
+def test_donde_el_tramo_calla_no_hay_subtitulo():
+    w = [{"texto": "hola", "inicio": 0.2, "fin": 0.6}, {"texto": "gracias", "inicio": 2.2, "fin": 2.6}]
+    assert [x["texto"] for x in st.palabras_en_salida(w, [{"inicio": 0, "fin": 3, "calla": 2.0}])] == ["hola"]
+    assert len(st.palabras_en_salida(w, [{"inicio": 0, "fin": 3}])) == 2

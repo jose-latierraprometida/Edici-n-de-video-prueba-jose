@@ -74,6 +74,12 @@ Hofman tiene dos palabras mayores: **ORGÁNICO y CINEMATOGRÁFICO**.
 - `--cierre-video ARCHIVO` pone un cierre ya hecho; `--acercar` quita aire de arriba.
 - Música: `hofman/sonido/instrumento.py` toca una partitura con el piano instalado en el Mac (XV-5080). Los efectos salen del mismo piano, en el acorde que suena.
 
+- `portal.json` en la carpeta del reel: el arco de detrás se llena de papel y se vuelve el cierre (`solape`, `llena`, `medidas`, `papel`).
+- `piel.cube` en la carpeta del reel: corrige la piel de esa persona encima del look (el `old-money` la deja verdosa: medir el tono).
+- Letra del título de detrás: `[tipografia] detras`, `detras_peso`, `detras_color` en la marca.
+- `hofman/sonido/escritura.py`: roce de lápiz por letra, con grabación real de papel.
+- **Nunca un corte con cambio de plano y enseguida un zoom suave** (Jose lo vio mal en el reel de Diana).
+
 ## Color
 - Cada persona se iguala consigo misma entre cámaras; nunca llevar pieles distintas al mismo tono.
 - **Acabado aprobado (21 dic 2026), look `podcast-cine`:** negros abiertos, poco contraste, pieles ni amarillas ni pálidas, y encima un

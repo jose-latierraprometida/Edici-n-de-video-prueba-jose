@@ -86,11 +86,13 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
             fades = f"setpts=PTS-STARTPTS,scale={aw}:{ah}" if anima else f"fade=t=in:st={x['inicio']:.3f}:d={ENTRA}:alpha=1"
             if not x["corte"] and not anima:
                 fades += f",fade=t=out:st={x['fin'] - SALE:.3f}:d={SALE}:alpha=1"
+            # sobre un papel liso se ve el borde del recorte: la máscara se mete unos píxeles hacia la persona
+            ajuste = f",gblur=sigma={8 * aw / 1080:.1f},lut=y='clip((val-185)*4.6,0,255)'" if x.get("ajustada") else ""
             # fondo → título → persona (la misma imagen, recortada con su máscara) encima
             partes.append(f"[{i}:v]setpts=PTS-STARTPTS,{color}{extra},format=yuv444p10le,split=2[vb{i}][vp{i}]")
             partes.append(f"[{x['_png']}:v]format=yuva444p10le,{fades}[ti{i}]")
             partes.append(f"[vb{i}][ti{i}]overlay=0:0:format=yuv444p10[vbt{i}]")
-            partes.append(f"[{x['_masc']}:v]setpts=PTS-STARTPTS,scale={sw}:{sh},format=gray{extra}[pm{i}]")
+            partes.append(f"[{x['_masc']}:v]setpts=PTS-STARTPTS,scale={sw}:{sh},format=gray{extra}{ajuste}[pm{i}]")
             partes.append(f"[vp{i}][pm{i}]alphamerge[pa{i}]")
             partes.append(f"[vbt{i}][pa{i}]overlay=0:0:format=yuv444p10,fps={ritmo},trim=duration={d:.3f},setpts=PTS-STARTPTS[vt{i}]")
         else:
@@ -131,15 +133,17 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
         fuente = "[vs]"
     audio = "[ac]"
     if cierre:
-        tarjeta, dc = cierre
+        tarjeta, dc, *resto = cierre
+        solape = resto[0] if resto else 0.0      # el cierre empieza antes, sobre la última toma en movimiento
         idx_t = entradas.count("-i")
         entradas += ["-i", str(tarjeta)]
         d0 = f"{sum(t['fin'] - t['inicio'] for t in tramos):.3f}"
+        entra = f"{sum(t['fin'] - t['inicio'] for t in tramos) - solape:.3f}"
         # último fotograma congelado, desenfocado y oscurecido; la tarjeta encima
         partes.append(f"{fuente}fps={ritmo},tpad=stop_mode=clone:stop_duration={dc:.3f},split[ca][cb];"
                       f"[cb]gblur=sigma={max(aw, ah) * 0.015:.1f},eq=brightness=-0.24:contrast=0.85:saturation=0.75[cbl];"
                       f"[ca][cbl]overlay=enable='gte(t,{d0})'[cv1];"
-                      f"[{idx_t}:v]scale={aw}:{ah},format=yuva444p10le,fade=t=in:d=0.4:alpha=1,setpts=PTS+{d0}/TB[ct];"
+                      f"[{idx_t}:v]scale={aw}:{ah},format=yuva444p10le,{"" if solape else "fade=t=in:d=0.4:alpha=1,"}setpts=PTS+{entra}/TB[ct];"
                       f"[cv1][ct]overlay=0:0:format=auto:eof_action=pass[vcier]")
         partes.append(f"[ac]apad=pad_dur={dc:.3f}[acier]")
         fuente, audio = "[vcier]", "[acier]"
