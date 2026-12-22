@@ -160,6 +160,8 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - **Frases repetidas escondidas:** una palabra de más de 1,1 s en la transcripción puede tapar una frase dicha dos veces. Transcribir ese pedazo solo,
   mirar el espectrograma y dejar la última. Después de cada corte, leer el guion seguido: la frase debe tener sentido completo.
 - **Tomas de apoyo de 6 a 7 segundos.** Tapan uniones que se notan y gestos raros (espantar un insecto). Las propias llevan el mismo grano sutil que las de banco.
+- **Una toma de apoyo se escoge primero por bella y clara, nunca solo por tapar un corte.** Si no emociona ni se entiende sola, no va: mejor la persona
+  hablando. En los primeros 20 segundos, casi siempre gana la persona mirando a cámara.
 - Medir cada toma de apoyo cuadro a cuadro antes de usarla: el iPhone a veces pega un brinco a mitad del video. Escoger un pedazo sin brincos.
 - **Luz cálida de cámara** (naranja, unos 18 cuadros, el punto más fuerte en el corte): para cortes con cambio de tamaño que no tapa una toma. Pocas veces.
 - **Testimonio vertical dentro de un video horizontal:** lámina flotante sobre una toma propia, con su voz limpia al mismo volumen y subtítulos.
