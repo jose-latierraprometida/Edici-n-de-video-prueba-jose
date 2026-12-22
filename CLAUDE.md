@@ -130,6 +130,14 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - `tomas leer CARPETA`, mirar la hoja de contacto, `tomas describir`, y luego `tomas buscar CARPETA "manos picando cebolla"`.
 - `pista parte CANCION --dur 30`: por dónde debe entrar la canción. En los reels lo hace solo si no se pasa `--pista-desde`.
 
+## Video de ventas hablado a cámara (VSL), desde una sola toma
+- Leer TODO el guion, escoger la mejor repetición de cada idea y ordenarlo como historia: dolor, causa, quién habla, qué ofrece, invitación.
+- Fuera las promesas médicas (adicciones, diagnósticos, depresión, ansiedad), aunque la persona las diga.
+- Tres encuadres de la misma toma en 4K, cada uno 1,3 veces más cerca que el anterior; nunca dos iguales seguidos.
+- Mirar el ÚLTIMO cuadro de cada plano: ahí es donde la persona voltea a leer sus notas o abre la boca para la frase siguiente.
+- LOG a contraluz: restar el velo de luz de cada toma (su negro, en luz lineal) antes del look; después, piel, verdes y altas luces.
+- Decirle a Jose qué tan bien quedó grabado, con nota por aspecto y qué cambiar la próxima vez.
+
 ## Qué es de todos y qué es de cada marca
 - **De todos (este archivo):** cómo se corta, se encuadra, se limpia la voz, se igualan las pieles, se mezcla, se dan los tiempos y se revisa.
 - **De cada marca (`proyectos/<marca>/REGLAS.md` y `marca.toml`):** letra, colores, símbolos, concepto, cierre, música y palabras.
