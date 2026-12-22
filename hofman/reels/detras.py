@@ -208,6 +208,30 @@ def color_legible(video_png: Path, colores: dict, zona: tuple[int, int, int, int
     return mejor
 
 
+def aclarar(titulo_png: Path, fondo_png: Path, claro: str, umbral: float = 0.46) -> int:
+    """Cada letra que cae sobre algo oscuro (un árbol, una pared) pasa a `claro`, entera, para que el título se lea completo.
+    Devuelve cuántas cambió."""
+    import cv2
+    from PIL import Image
+    t = np.asarray(Image.open(titulo_png).convert("RGBA")).copy()
+    f = np.asarray(Image.open(fondo_png).convert("L").resize((t.shape[1], t.shape[0])), np.float32) / 255
+    n, partes, caja, _ = cv2.connectedComponentsWithStats((t[..., 3] > 40).astype(np.uint8))
+    nuevo = np.array([int(claro[i:i + 2], 16) for i in (1, 3, 5)], np.uint8)
+    letras = [i for i in range(1, n) if caja[i][4] > 30]
+    claras = [i for i in letras if np.median(f[caja[i][1]:caja[i][1] + caja[i][3], caja[i][0]:caja[i][0] + caja[i][2]]) < umbral]
+    if len(claras) >= 0.8 * len(letras):     # si casi todas cambian, todas: una letra suelta oscura se pierde
+        claras = letras
+    cambia = 0
+    for i in claras:
+        x, y, w, h, _ = caja[i]
+        if w and h:
+            zona = t[max(0, y - 3):y + h + 3, max(0, x - 3):x + w + 3]
+            zona[..., :3] = nuevo
+            cambia += 1
+    Image.fromarray(t).save(titulo_png)
+    return cambia
+
+
 def quitar_de_subtitulos(palabras: list[dict], titulos: list[dict]) -> list[dict]:
     fuera = {i for t in titulos for i in t["indices"]}
     return [p for i, p in enumerate(palabras) if i not in fuera]

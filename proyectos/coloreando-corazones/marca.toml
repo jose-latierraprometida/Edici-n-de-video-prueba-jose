@@ -14,6 +14,7 @@ detras_ancho = 0.82
 detras_asoma = 0.06
 detras_junta = 0.36
 detras_opciones = { weight = 17, edge = 0.10, wobble = 1.1, grain = 0.5 }   # borde limpio, como en el cierre del retiro
+detras_claro = "#F7EFDD"          # las letras que caen sobre un fondo oscuro
 detras_color = "#2B2420"          # tinta café de la marca
 
 [colores]                 # oficiales, dados por Jose (21-dic-2026)

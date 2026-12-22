@@ -42,3 +42,8 @@ Sobre video, el trazo bajo la palabra acentuada va en `#C9714F` y el solecito de
 ## Palabras
 - Voz natural de quien guía los retiros, sin lenguaje de publicista ni frases tipo «no es X, es Y».
 - La medicina se nombra solo en la página del retiro, nunca en pauta, y sin promesas clínicas.
+
+## Testimonios en serie
+- Receta en `receta/`: `a_mano.py` (cortes) y `sonido.py` (piano propio según la duración, destellos, lápiz, pajaritos y cinta). El cierre es el mismo.
+- Título de detrás: palabras que ella dice («Coloreando Corazones» si lo nombra; si no, «no estoy sola», «como en paz»…).
+- Criterio de Claude, por confirmar con Jose: dejar fuera comparaciones con psiquiatría o psicología y frases íntimas contra la familia.

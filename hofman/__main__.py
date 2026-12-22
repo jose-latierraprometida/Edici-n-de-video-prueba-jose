@@ -501,6 +501,8 @@ def _titulos_detras(video, d, plan, info, a, encuadres, luts) -> list[dict]:
             png = dt.dibujar(x["renglones"], fuente, w, h, color, techo, d / f"detras_{n}.png",
                              letra.get("detras_ancho"), letra.get("detras_espacio"),
                              letra.get("detras_asoma", 0.35), letra.get("detras_junta", 0.10))
+        if letra.get("detras_claro"):
+            dt.aclarar(png, foto, letra["detras_claro"])
         print(f"Título detrás: «{' / '.join(x['renglones'])}» de {x['inicio']:.2f} a {x['fin']:.2f} s, "
               f"color {color}, cabeza en la fila {techo}")
         out.append({**x, "png": png, "inicio": local0, "fin": local1, "mascara": m,

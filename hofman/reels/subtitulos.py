@@ -178,6 +178,31 @@ def palabras_en_salida(palabras: list[dict], tramos: list[dict]) -> list[dict]:
     return out
 
 
+FUGAZ = 0.3                                  # menos que esto en pantalla no se alcanza a leer
+
+
+def _sin_fugaces(grupos: list[list[dict]], letras: int, pausa: float) -> list[list[dict]]:
+    """Un renglón que pasaría volando («no,» en 0,1 s) o un «y» solo se une al de al lado, si cabe y suenan seguidos."""
+    def caben(a, b):
+        return not (a[0].get("acento") or b[0].get("acento")) and a[-1].get("parte") == b[0].get("parte") \
+            and b[0]["inicio"] - a[-1]["fin"] <= pausa and sum(len(x["texto"]) + 1 for x in a + b) <= letras
+    i = 0
+    while i < len(grupos):
+        g = grupos[i]
+        dura = (grupos[i + 1][0]["inicio"] if i + 1 < len(grupos) else g[-1]["fin"] + 0.35) - g[0]["inicio"]
+        solo = len(g) == 1 and _clave(g[0]["texto"]) in ENLACES
+        if not g[0].get("acento") and (dura < FUGAZ or solo):
+            if i and caben(grupos[i - 1], g):
+                grupos[i - 1:i + 1] = [grupos[i - 1] + g]
+                i -= 1
+                continue
+            if i + 1 < len(grupos) and caben(g, grupos[i + 1]):
+                grupos[i:i + 2] = [g + grupos[i + 1]]
+                continue
+        i += 1
+    return grupos
+
+
 def agrupar(palabras: list[dict], max_palabras=3, max_letras=18, pausa_corte=0.35, duracion=None) -> list[dict]:
     grupos, actual = [], []
     palabras = con_criterio(palabras)
@@ -203,6 +228,7 @@ def agrupar(palabras: list[dict], max_palabras=3, max_letras=18, pausa_corte=0.3
         actual.append(w)
     if actual:
         grupos.append(actual)
+    grupos = _sin_fugaces(grupos, max_letras + 6, pausa_corte)
     out = []
     for i, g in enumerate(grupos):
         fin = g[-1]["fin"] + 0.35

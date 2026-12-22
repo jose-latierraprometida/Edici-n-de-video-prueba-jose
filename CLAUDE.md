@@ -41,6 +41,9 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
   comienzo suena sucio y después se limpia.
 - Cambiar una cosa no daña otra: al tocar color o encuadre, el sonido se copia tal cual y se vuelve a comprobar (y al revés).
 - Volver a transcribir la mezcla final y revisar segundo a segundo antes de mandar.
+- El texto engaña en los cortes: `python -m hofman.reels.bordes VIDEO plan.json salida.png` dibuja el sonido en cada corte. Si la voz cruza la línea
+  blanca, la palabra quedó a medias («difíciles», «página» se veían completas en el texto). Mirarlo SIEMPRE antes de armar.
+- Las muletillas largas («aaa», «eeh») tampoco salen en el texto: se ven como rayas parejas entre dos palabras. Se cortan por los dos lados.
 **Cortes y zoom**
 - Corte sobre la misma toma: acercar 1,2x o más (`cerca`), o nada. Un acercamiento chiquito parece un salto. Y nunca otro zoom enseguida.
 **Textos en pantalla**
@@ -48,6 +51,8 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - Sombra suave en las palabras pequeñas: la fuerte es solo de la palabra grande, nunca dos sombras juntas.
 - Título, palabra acentuada y cierre hablan con la misma letra: la de la marca.
 - La palabra con fuerza se queda; un «y» o un «que» nunca se queda solo. Cada subtítulo sale cuando la palabra suena de verdad.
+- Ningún texto pasa volando: menos de 0,3 s se une al de al lado (`subtitulos._sin_fugaces`).
+- Una letra del título que cae sobre algo oscuro pasa al color claro (`detras_claro` en la marca).
 - Títulos grandes detrás de la persona: se leen completos. Probar la letra en imagen quieta antes de armar.
 **Color**
 - Medir la piel por zonas (frente, mejillas, mentón, cuello) y mirarla ampliada: ni verdosa, ni amarilla, ni roja, ni pálida. Cambios sutiles.
@@ -92,6 +97,10 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
    Antes de entregar, leer la transcripción y poner lo mal oído en `correcciones` {"mal": "bien"} de `decisiones.json`.
 10. **Animaciones en la palabra:** `reel … --animar pedidos.json` o `animar VIDEO --pedidos pedidos.json` (`animar --tipos`).
    Textos cortos, que no tapen la cara; los subtítulos se apartan solos. Solo donde el guion lo pide (una lista, una cifra).
+
+## Varios testimonios seguidos
+1. Transcribir, escoger frases y escribir `tramos.txt` a mano; `proyectos/<marca>/receta/a_mano.py` ajusta los bordes. 2. `reels.bordes`.
+3. Encuadre, piel de esa persona y títulos en imagen quieta. 4. Lista de subtítulos. 5. Armar de a uno. 6. Revisar y mandar.
 
 ## Tomas y canciones
 - `tomas leer CARPETA`, mirar la hoja de contacto, `tomas describir`, y luego `tomas buscar CARPETA "manos picando cebolla"`.
