@@ -89,6 +89,9 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - **Cada reel lleva su propia música**, nunca la misma: así se prueba cuál se comparte más. Piezas en `sonido/melancolia.py` (`MUNDOS`).
 - Música y efectos también en los reels. Los efectos, en el tono de la música o de grabaciones reales; nunca golpes ni soplos de computador al inicio.
 **Trato**
+- **Ahorrar siempre tiempo y recursos** (regla de Jose, 22 dic 2026): antes de volver a exportar, hacer la lista de qué pedazos cambian de verdad y
+  reutilizar el resto tal cual (planos, bloques, voz, música, tomas). Nunca rearmar un video completo por un cambio puntual. Trabajar por pedazos
+  guardados, y decirle a Jose cuántos se rehacen y cuánto tarda.
 - Decidir los detalles, mandar cada archivo apenas esté listo, máximo 8 puntos para revisar. Si Jose oye o ve algo, es cierto: buscarlo ahí.
 
 ## Estructura
@@ -148,13 +151,16 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - Medir la luz del fondo a lo largo de CADA toma: si la cámara iba con exposición automática, la luz sube y baja sola; compensarla cuadro por cuadro.
 - **Tomas de banco (stock) con «recuerdo filmado»:** menos color, tono cálido, grano muy bajo y encuadre cercano. Las tomas propias van con su color natural.
   En tomas de un retiro, encuadrar para que no se reconozca a los participantes. Primero buscar en lo que Jose ya grabó.
-- **Uniones de la misma toma sin cara doble:** un fundido simple encima dos caras, y mover una hacia la otra (flujo óptico) parece la cámara yéndose
-  de lado si la cara cambió de lugar (error real, Jose lo vio dos veces). Flujo óptico solo si la cara casi no se mueve; si no, tapar la unión con una toma de apoyo.
+- **Uniones de la misma toma: PROHIBIDO mover la imagen para disimularlas** (flujo óptico). Parece la cámara yéndose de lado; Jose lo vio tres veces.
+  Con cámara en trípode, las dos partes llevan EXACTAMENTE el mismo encuadre (no recentrar la cara en cada pedazo): las hojas no se mueven y basta un
+  fundido corto. Si la persona sí cambió de lugar, tapar con una toma de apoyo. Medir el fondo en TODAS las uniones (0 puntos) antes de mandar.
+- Cuando Jose señala un error en un minuto, buscar la misma causa en TODO el video y corregirla en todas partes, no solo donde la vio.
   Un dibujo que cruza un corte conserva su tamaño y su lugar. Sombra del fondo fija todo el video, nunca que entre y salga con los textos.
 - Antes de armar en calidad final, comprobar que estén todas las tomas, y mostrar una versión liviana completa para aprobar el ritmo.
 - **Frases repetidas escondidas:** una palabra de más de 1,1 s en la transcripción puede tapar una frase dicha dos veces. Transcribir ese pedazo solo,
   mirar el espectrograma y dejar la última. Después de cada corte, leer el guion seguido: la frase debe tener sentido completo.
 - **Tomas de apoyo de 6 a 7 segundos.** Tapan uniones que se notan y gestos raros (espantar un insecto). Las propias llevan el mismo grano sutil que las de banco.
+- Medir cada toma de apoyo cuadro a cuadro antes de usarla: el iPhone a veces pega un brinco a mitad del video. Escoger un pedazo sin brincos.
 - **Luz cálida de cámara** (naranja, unos 18 cuadros, el punto más fuerte en el corte): para cortes con cambio de tamaño que no tapa una toma. Pocas veces.
 - **Testimonio vertical dentro de un video horizontal:** lámina flotante sobre una toma propia, con su voz limpia al mismo volumen y subtítulos.
 - Un dibujo entra solo si se entiende por qué está ahí; si hay que explicarlo, sobra. El video cierra suave a negro, sin cortar en seco.
