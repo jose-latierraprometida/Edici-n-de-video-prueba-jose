@@ -137,6 +137,10 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - Mirar el ÚLTIMO cuadro de cada plano: ahí es donde la persona voltea a leer sus notas o abre la boca para la frase siguiente.
 - LOG a contraluz: restar el velo de luz de cada toma (su negro, en luz lineal) antes del look; después, piel, verdes y altas luces.
 - Decirle a Jose qué tan bien quedó grabado, con nota por aspecto y qué cambiar la próxima vez.
+- **Siempre lleva subtítulos y animaciones** (Jose, 22 dic 2026). Si algo que se espera falta en una versión, decírselo de una vez.
+- Animaciones a los lados de la persona, escritas en el momento en que dice la palabra, solo con ideas que ella dice; nunca encima de ella. Mientras
+  hay texto a los lados, los subtítulos descansan. El diseño se aprueba en foto antes de animar.
+- Color: con cuerpo pero sin pasarse; se aprobó un punto medio con muy poquito mist y glow.
 
 ## Qué es de todos y qué es de cada marca
 - **De todos (este archivo):** cómo se corta, se encuadra, se limpia la voz, se igualan las pieles, se mezcla, se dan los tiempos y se revisa.
