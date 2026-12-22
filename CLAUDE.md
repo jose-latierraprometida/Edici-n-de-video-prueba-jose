@@ -146,6 +146,11 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
   filo pero enfocadas, grano fino y un halo cálido mínimo. Revisar si el LOG quemó la luz: lo quemado no se recupera, y se le dice a Jose.
 - Todo el color se hace desde la toma original en un solo paso. Los trabajos largos se guardan por plano: si se apaga el Mac, siguen donde iban.
 - Medir la luz del fondo a lo largo de CADA toma: si la cámara iba con exposición automática, la luz sube y baja sola; compensarla cuadro por cuadro.
+- **Tomas de banco (stock) con «recuerdo filmado»:** menos color, tono cálido, grano muy bajo y encuadre cercano. Las tomas propias van con su color natural.
+  En tomas de un retiro, encuadrar para que no se reconozca a los participantes. Primero buscar en lo que Jose ya grabó.
+- **Uniones de la misma toma sin cara doble:** un fundido simple encima dos caras; mover una hacia la otra (flujo óptico) y mirar los cuadros de cada unión.
+  Un dibujo que cruza un corte conserva su tamaño y su lugar. Sombra del fondo fija todo el video, nunca que entre y salga con los textos.
+- Antes de armar en calidad final, comprobar que estén todas las tomas, y mostrar una versión liviana completa para aprobar el ritmo.
 - Pocos saltos de encuadre. No estirar la toma: el plano más cercano, nunca menos ancho que la salida en 1080p.
 
 ## Qué es de todos y qué es de cada marca
