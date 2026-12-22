@@ -27,8 +27,8 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
     v = info.get("video", {})
     n = len(tramos)
     if not _pieza and v.get("audio", True) is not False:         # el fondo de una toma ruidosa se iguala al de las demás
-        from ..sonido.limpieza import emparejar, piso
-        reales = [t for t in tramos if not t.get("archivo") and "limpia" not in t]
+        from ..sonido.limpieza import aislada, emparejar, piso
+        reales = [] if aislada(Path(video)) else [t for t in tramos if not t.get("archivo") and "limpia" not in t]
         try:
             for t, f in zip(reales, emparejar([piso(video, t["inicio"], t["fin"] - t["inicio"]) for t in reales])):
                 t["limpia"] = f
@@ -89,6 +89,9 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
                 extra += ",scale=540:960"
         elif borrador:
             extra = f",scale={aw}:{ah}"
+        # `quieta`: cuando la persona termina de hablar, la imagen (y su recorte) se detiene: nadie mueve los labios sin sonido
+        q = t.get("quieta")
+        para = f",trim=end={q - t['inicio']:.3f},tpad=stop_mode=clone:stop_duration={t['fin'] - q:.3f}" if q else ""
         if i in por_tramo:
             from .detras import ENTRA, SALE
             x = por_tramo[i]
@@ -97,14 +100,14 @@ def renderizar_plan(video: Path, plan: dict, salida: Path, info: dict, luts: lis
             if not x["corte"] and not anima:
                 fades += f",fade=t=out:st={x['fin'] - SALE:.3f}:d={SALE}:alpha=1"
             # fondo → título → persona (la misma imagen, recortada con su máscara) encima
-            partes.append(f"[{i}:v]setpts=PTS-STARTPTS,fps={ritmo},{color}{extra},format=yuv444p10le,split=2[vb{i}][vp{i}]")
+            partes.append(f"[{i}:v]setpts=PTS-STARTPTS,fps={ritmo},{color}{extra}{para},format=yuv444p10le,split=2[vb{i}][vp{i}]")
             partes.append(f"[{x['_png']}:v]format=yuva444p10le,{fades}[ti{i}]")
             partes.append(f"[vb{i}][ti{i}]overlay=0:0:format=yuv444p10[vbt{i}]")
-            partes.append(f"[{x['_masc']}:v]setpts=PTS-STARTPTS,fps={ritmo},scale={sw}:{sh},format=gray{extra}[pm{i}]")
+            partes.append(f"[{x['_masc']}:v]setpts=PTS-STARTPTS,fps={ritmo},scale={sw}:{sh},format=gray{extra}{para}[pm{i}]")
             partes.append(f"[vp{i}][pm{i}]alphamerge[pa{i}]")
             partes.append(f"[vbt{i}][pa{i}]overlay=0:0:format=yuv444p10,fps={ritmo},trim=duration={d:.3f},setpts=PTS-STARTPTS[vt{i}]")
         else:
-            partes.append(f"[{i}:v]setpts=PTS-STARTPTS,fps={ritmo},{color}{extra},fps={ritmo}[vt{i}]")
+            partes.append(f"[{i}:v]setpts=PTS-STARTPTS,fps={ritmo},{color}{extra},fps={ritmo}{para}[vt{i}]")
         if t.get("archivo"):
             partes.append(f"[{i}:a]asetpts=PTS-STARTPTS[at{i}]")
             continue

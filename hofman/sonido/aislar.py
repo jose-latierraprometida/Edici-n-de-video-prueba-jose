@@ -56,10 +56,30 @@ def _filtrar(x: np.ndarray, filtro: str) -> np.ndarray:
     return np.pad(np.frombuffer(r.stdout, np.float32), (0, max(0, len(x) - len(r.stdout) // 4)))[:len(x)]
 
 
+def devolver(x: np.ndarray, y: np.ndarray, db: float = -3) -> np.ndarray:
+    """La voz aislada `y`, con el original `x` (sin soplido) únicamente en los ratos en que `x` tenía voz y `y` la perdió."""
+    w, hz, paso = np.hanning(2048), np.fft.rfftfreq(2048, 1 / SR), 480
+    banda = (hz > 250) & (hz < 3400)
+
+    def nivel(z):
+        v = np.lib.stride_tricks.sliding_window_view(np.pad(z, 1024), 2048)[::paso]
+        return 10 * np.log10((np.abs(np.fft.rfft(v * w)) ** 2)[:, banda].sum(1) + 1e-9)
+    a, b = nivel(x), nivel(y)
+    clara = (a > np.percentile(a, 60)) & (b > np.percentile(b, 60))
+    g = float(np.median((a - b)[clara])) if clara.any() else 0.0
+    y, b = y * 10 ** (g / 20), b + g
+    piso = np.repeat([np.percentile(a[max(0, i - 150):i + 150], 12) for i in range(0, len(a), 20)], 20)[:len(a)]
+    m = np.clip(np.convolve((a - piso > 7) & (a - b > 9), np.ones(7) / 7, "same") * 1.6, 0, 1)
+    m = np.convolve(m, np.hanning(9) / np.hanning(9).sum(), "same")
+    den = _filtrar(x, "afftdn=nr=24:nf=-25:tn=0,highpass=f=180,lowpass=f=5200")
+    z = y + den * np.interp(np.arange(len(x)), np.arange(len(m)) * paso, m) * 10 ** (db / 20)
+    return z * (.08 / (np.sqrt(np.mean(z ** 2)) + 1e-9))
+
+
 def aislar(video: Path, salida: Path, canal: int | None = None, mezcla: float = 100, resto: float | None = None) -> Path:
     """Copia del video con la imagen intacta y la voz limpia, en su mismo segundo.
-    `resto` (dB, por ejemplo -8): para voces muy bajitas frente al ruido; sube la voz antes de limpiar y deja debajo algo del original,
-    porque el aislador solo se come sílabas suaves."""
+    `resto` (dB, por ejemplo -3): para voces muy bajitas frente al ruido; sube la voz antes de limpiar y devuelve el original solo en las
+    sílabas que el aislador se comió (`devolver`). En las pausas queda silencio de verdad."""
     if salida.exists() and salida.stat().st_mtime > video.stat().st_mtime:
         return salida
     ent, sal = salida.with_suffix(".entra.wav"), salida.with_suffix(".sale.wav")
@@ -76,7 +96,7 @@ def aislar(video: Path, salida: Path, canal: int | None = None, mezcla: float = 
     k = desfase(x[:SR * 60], y[:SR * 60])
     y = np.pad(y[k:], (0, max(0, len(x) - len(y) + k)))[:len(x)]
     if resto is not None:
-        y = (y + _filtrar(x, "afftdn=nr=14:nf=-32:tn=0") * 10 ** (resto / 20)) * .8
+        y = devolver(x, y, resto)
     subprocess.run([*pcm, str(ent)], input=y.astype(np.float32).tobytes(), check=True)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(ent), "-map", "0:v:0", "-map", "1:a", "-c:v", "copy",
                     "-c:a", "pcm_s24le", "-af", "pan=stereo|c0=c0|c1=c0", str(salida)], check=True)

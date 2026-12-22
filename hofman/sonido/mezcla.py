@@ -10,10 +10,11 @@ VOZ = ("highpass=f=80,afftdn=nr=12:nf=-45,"
 
 
 def mezclar(video: Path, musica: Path | None, efectos: Path | None, salida: Path,
-            nivel_musica: float = 1.0, nivel_efectos: float = 1.0, lufs: float = -14) -> Path:
-    """Copia el video tal cual y reemplaza el audio por la mezcla."""
+            nivel_musica: float = 1.0, nivel_efectos: float = 1.0, lufs: float = -14, aislada: bool = False) -> Path:
+    """Copia el video tal cual y reemplaza el audio por la mezcla. `aislada`: la voz ya viene limpia, no se le pasa otro limpiador."""
+    voz = VOZ.replace("afftdn=nr=12:nf=-45,", "") if aislada else VOZ
     cmd = ["ffmpeg", "-loglevel", "error", "-y", "-i", str(video)]
-    partes = [f"[0:a]{VOZ},aformat=channel_layouts=stereo,asplit=2[voz][sc]"]
+    partes = [f"[0:a]{voz},aformat=channel_layouts=stereo,asplit=2[voz][sc]"]
     entradas = ["[voz]"]
     pesos = ["1"]
     k = 1

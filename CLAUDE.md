@@ -40,7 +40,11 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - Fondo parejo: si una toma trae más ruido, se limpia esa (`sonido/limpieza.py`, automático en reels). Limpiador fijo, nunca `tn=1`: con él el
   comienzo suena sucio y después se limpia.
 - **Micrófonos invertidos:** a veces los dos canales llegan al revés y al sumarlos la voz se cancela y suena delgada. `aislar.canal_solo` lo detecta
-  y usa uno solo. Voz muy bajita frente al ruido: `aislar(resto=-8)`, porque la limpieza total se come sílabas suaves.
+  y usa uno solo. Voz muy bajita frente al ruido: `aislar` deja el fondo en silencio y devuelve el sonido original solo en las sílabas que la
+  limpieza se comió (`aislar.devolver`).
+- **Una voz ya aislada no se vuelve a limpiar** (`limpieza.aislada`, automático): la segunda limpieza borraba «empecé a buscar» de la mezcla.
+- **Nadie mueve los labios sin sonido.** Al terminar la última frase la imagen se congela (`quieta` en el último tramo del plan) y ahí mismo
+  entra el cierre. Mirar que la boca no quede abierta.
 - **Ruido de micrófono** (retumbe, roces, golpes del segundo micrófono): mirar el espectrograma de CADA canal antes de cortar. Con un micrófono por
   canal, usar solo el limpio (`--canal-voz`). Si ya vienen mezclados, `reel render --aislar` (`sonido/aislar.py`, sin conexión, también para podcast).
   Después: misma transcripción que antes y desfase de 0 ms con los labios. En un reel ya armado, `receta/voz.py` cambia solo la voz.
@@ -61,6 +65,10 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - El arco se aclara solo sobre fondos oscuros (`tinta_clara` en `[arco]`); comprobar que se VEA en el cuadro final.
 - De noche, el recorte de la persona confunde un árbol oscuro con el pelo y borra letras del título de detrás: usar palabra acentuada.
 - Títulos grandes detrás de la persona: se leen completos. Probar la letra en imagen quieta antes de armar.
+- **Que no parezca hecho con IA** (22 dic 2026): nada de subtítulos que saltan palabra por palabra ni cambian de color al hablar. `animacion`:
+  `poema` (versos a la izquierda, el renglón anterior se apaga arriba), `tinta` o `pelicula`; la palabra importante se escribe trazo por trazo.
+- Ningún renglón termina en «de», «que» o «para que»: esas palabras se van con lo que sigue (`subtitulos._sin_colgantes`).
+- **La cinta nunca toca la cara, el pelo ni el cuerpo:** se abre el encuadre hasta que quepa; si no cabe, ese reel va sin cinta.
 **Zona segura de Instagram** (pedido de Jose, 22 dic 2026; medidas en `reels/zona.py`, para todo reel de cualquier marca)
 - Textos, cinta y títulos entre 270 y 1248 px de alto y a 65 px de los lados (14 % arriba, 35 % abajo, 6 % a los lados: lo que se pide en pauta).
   La cinta va en 270, el título de detrás bajo ella y los subtítulos centrados en 0,585. La cara no pasa de 23 % del alto (`cara_max`), para que
@@ -77,6 +85,7 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - Transiciones: la imagen entera se transforma; nada de persona recortada y pegada sobre un papel.
 - El concepto gráfico de una marca no se usa en otra. La calidad de diagramación sí es común.
 **Sonido**
+- **Cada reel lleva su propia música**, nunca la misma: así se prueba cuál se comparte más. Piezas en `sonido/melancolia.py` (`MUNDOS`).
 - Música y efectos también en los reels. Los efectos, en el tono de la música o de grabaciones reales; nunca golpes ni soplos de computador al inicio.
 **Trato**
 - Decidir los detalles, mandar cada archivo apenas esté listo, máximo 8 puntos para revisar. Si Jose oye o ve algo, es cierto: buscarlo ahí.

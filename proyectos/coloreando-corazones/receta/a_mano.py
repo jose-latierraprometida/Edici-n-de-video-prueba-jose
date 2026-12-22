@@ -31,7 +31,7 @@ for r in (D / "tramos.txt").read_text().splitlines():
             for k in range(i2 - i1): tm[i1 + k] = (t0 + (t1 - t0) * ac[k], t0 + (t1 - t0) * ac[k + 1])
     pal += [{"texto": q, "inicio": round(float(max(a, p[0])), 3), "fin": round(float(min(b, max(p[1], p[0] + .06))), 3), "prob": 1.0} for q, p in zip(mio, tm)]
     tr.append({"inicio": round(float(a), 3), "fin": round(float(b), 3), "texto": texto.strip(), "parte": len(tr), "cerca": cerca, "palabras": {"total": len(mio)}})
-    if cola: tr[-1]["calla"] = [[round(float(b), 3), round(float(b) + cola, 3)]]; tr[-1]["fin"] = round(float(b) + cola, 3); tot += cola      # sigue la imagen, callada, mientras entra el cierre
+    if cola: tr[-1]["calla"] = [[round(float(b), 3), round(float(b) + cola, 3)]]; tr[-1]["fin"] = round(float(b) + cola, 3); tr[-1]["quieta"] = round(float(b) + .07, 3); tot += cola      # la última imagen queda quieta mientras entra el cierre: nadie mueve los labios sin sonido
     oye = " ".join(q[0] for q in w); dif = [q for q in difflib.ndiff([norm(q) for q in mio], [norm(q[0]) for q in w]) if q[0] in "+-"]
     print(f"{len(tr) - 1} {tot:5.2f} [{a:.2f}-{b:.2f}] bordes {niv(a):.0f}/{niv(b):.0f} dB | {oye}" + (f"\n      distinto: {' '.join(dif)}" if dif else "")); tot += b - a
     q = [t for t in np.arange(a + .05, b - .05, .03)]; c = [niv(t) < -48 for t in q]; run = 0

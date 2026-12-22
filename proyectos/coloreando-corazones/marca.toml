@@ -41,9 +41,9 @@ acento_nombre = "Raiz"
 acento_tope = 102         # altura máxima de la mayúscula
 acento_ancho = 0.74       # la palabra más larga ocupa esto del cuadro
 acento_opciones = { weight = 16, edge = 0.06, wobble = 0.8, grain = 0.25, track = 24 }
-animacion = "cine"    # cada palabra sube cuando se dice; las frases clave se escriben grandes
-max_palabras = 4
-max_letras = 22
+animacion = "poema"   # versos a la izquierda; la palabra importante se escribe trazo por trazo (22-dic-2026: «cine» se veía hecho con IA)
+max_palabras = 5
+max_letras = 26
 trazo = "#C9714F"     # terracota del cierre del retiro (sobre papel, el oficial es #9B5137)
 
 # Tarjeta final por defecto (cada reel puede tener su propio cierre.txt)

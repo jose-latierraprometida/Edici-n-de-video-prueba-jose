@@ -1,6 +1,6 @@
 export type Palabra = { texto: string; inicio: number; fin: number; chica?: boolean; abajo?: boolean };
 // palabra grande ya dibujada con la letra propia de la marca
-export type LetraMarca = { archivo: string; w: number; h: number; cap: number; texto: string };
+export type LetraMarca = { archivo: string; w: number; h: number; cap: number; texto: string; trazos?: { d: string; x: number; largo: number }[] };
 export type Grupo = { inicio: number; fin: number; acento?: boolean; imagen?: string; letra?: LetraMarca; palabras: Palabra[] };
 
 export type EstiloSubtitulos = {
@@ -17,7 +17,7 @@ export type EstiloSubtitulos = {
   velo?: number;           // sombra difuminada desde abajo, 0 a 1
   posicion_y: number;      // 0 arriba, 1 abajo (centro del texto)
   mayusculas: boolean;
-  animacion: "pop" | "cine" | "ninguna";
+  animacion: "pop" | "cine" | "poema" | "tinta" | "pelicula" | "ninguna";
   trazo?: string;          // trazo a mano bajo los acentos
   acento_fuente: string;   // tipografía de acento de la marca
   acento_peso: number;

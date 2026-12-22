@@ -204,6 +204,31 @@ def _sin_fugaces(grupos: list[list[dict]], letras: int, pausa: float) -> list[li
     return grupos
 
 
+COLGANTES = ENLACES | set("te me nos lo le cual como esa ese esta este estos esas unos unas sus sin mis".split())
+ESPERA = 0.7                                 # hasta esta pausa, la palabra que quedó colgando se va con lo que sigue
+
+
+def _sin_colgantes(grupos: list[list[dict]], letras: int) -> list[list[dict]]:
+    """Ningún renglón termina en «de», «que» o «para que»: esas palabras se van con lo que sigue (también encima de la palabra grande)."""
+    for a, b in zip(grupos, grupos[1:]):
+        if a[0].get("acento") or b[0]["inicio"] - a[-1]["fin"] > ESPERA or a[-1].get("parte") != b[0].get("parte") \
+                or (b[0].get("acento") and not b[0].get("chica")):
+            continue
+        pasa = []
+        while a and _clave(a[-1]["texto"]) in COLGANTES and a[-1]["texto"][-1:].isalpha():
+            pasa.insert(0, a.pop())
+        if pasa and sum(len(w["texto"]) + 1 for w in pasa + ([w for w in b if w.get("chica") and not w.get("abajo")] if b[0].get("acento") else b)) > letras:
+            a += pasa
+            continue
+        for w in pasa:
+            w["inicio"] = max(w["inicio"], b[0]["inicio"] - 0.3)
+            w["fin"] = max(w["fin"], w["inicio"] + 0.01)
+            if b[0].get("acento"):
+                w.update(acento=True, chica=True)
+        b[:0] = pasa
+    return [g for g in grupos if g]
+
+
 def agrupar(palabras: list[dict], max_palabras=3, max_letras=18, pausa_corte=0.35, duracion=None) -> list[dict]:
     grupos, actual = [], []
     palabras = con_criterio(palabras)
@@ -229,7 +254,7 @@ def agrupar(palabras: list[dict], max_palabras=3, max_letras=18, pausa_corte=0.3
         actual.append(w)
     if actual:
         grupos.append(actual)
-    grupos = _sin_fugaces(grupos, max_letras + 6, pausa_corte)
+    grupos = _sin_fugaces(_sin_colgantes(grupos, max_letras + 4), max_letras + 6, pausa_corte)
     out = []
     for i, g in enumerate(grupos):
         fin = g[-1]["fin"] + 0.35
@@ -350,6 +375,28 @@ def asignar_imagenes_canva(grupos: list[dict], carpeta: Path) -> list[dict]:
     return grupos
 
 
+def trazos_js(texto: str, js: str, track: float, peso: float) -> list[dict]:
+    """El camino de la mano en cada letra (`X:{w:88,d:'M…'}`, mayúscula de 100): [{d, x, largo}] en el orden en que se escribe.
+    Si la letra de la marca no viene hecha de trazos, lista vacía y la palabra se descubre de una pasada."""
+    import re
+    g = {a.strip("'"): (float(w), d) for a, w, d in re.findall(r"^\s*('?.'?):\{w:([\d.]+),d:'([^']*)'", js, re.M)}
+    tilde = {a: (b, d) for a, b, d in re.findall(r"'(.)':\['(.)','([^']*)'\]", js)}
+    out, x = [], 0.0
+    for c in texto:
+        letra, extra = tilde.get(c, (c, ""))
+        if letra not in g:
+            if c != " " and not c.isspace():
+                return []
+            w, d = g.get(" ", (34.0, ""))
+        else:
+            w, d = g[letra]
+        for sub in re.findall(r"M[^M]*", f"{d} {extra}"):
+            n = [float(q) for q in re.findall(r"-?\d+(?:\.\d+)?", sub)]
+            out.append({"d": sub.strip(), "x": round(x + peso / 2, 1), "largo": round(max(25.0, sum(abs(n[i + 2] - n[i]) + abs(n[i + 3] - n[i + 1]) for i in range(0, len(n) - 3, 2))), 1)})
+        x += w + peso + (0 if c == " " else track)
+    return out
+
+
 def letra_de_marca(grupos: list[dict], estilo: dict) -> list[dict]:
     """Con `acento_js` en la marca, la palabra grande se dibuja con su letra propia (ver detras.tinta_js), en mayúsculas."""
     con = [g for g in grupos if g.get("acento")] if estilo.get("acento_js") else []
@@ -361,6 +408,8 @@ def letra_de_marca(grupos: list[dict], estilo: dict) -> list[dict]:
     textos = [re.sub(r"[.,;:]$", "", " ".join(w["texto"] for w in g["palabras"] if not w.get("chica"))).upper() for g in con]
     hechas = tinta_js(textos, Path(estilo["_carpeta_fuentes"]) / estilo["acento_js"], estilo["acento_nombre"], 1080,
                       estilo.get("acento_ancho", 0.8), estilo.get("acento_opciones"), estilo.get("acento_tope", 118), doble=True)
+    a_mano = estilo.get("animacion") in ("poema", "tinta", "pelicula")
+    js = (Path(estilo["_carpeta_fuentes"]) / estilo["acento_js"]).read_text(encoding="utf-8") if a_mano else ""
     for g, t, (tinta, cap) in zip(con, textos, hechas):
         f = f"acentos/js_{hashlib.sha1((t + estilo['color'] + str(cap) + str(estilo.get('acento_opciones'))).encode()).hexdigest()[:14]}.png"
         (REMOTION / "public" / f).parent.mkdir(parents=True, exist_ok=True)
@@ -368,6 +417,9 @@ def letra_de_marca(grupos: list[dict], estilo: dict) -> list[dict]:
         im.putalpha(tinta)
         im.save(REMOTION / "public" / f)
         g["letra"] = {"archivo": f, "w": tinta.width / 2, "h": tinta.height / 2, "cap": round(cap, 2), "texto": t}
+        if a_mano:
+            op = estilo.get("acento_opciones") or {}
+            g["letra"]["trazos"] = trazos_js(t, js, op.get("track", 24), op.get("weight", 16))
     return grupos
 
 

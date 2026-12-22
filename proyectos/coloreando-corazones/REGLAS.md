@@ -55,3 +55,9 @@ Sobre video, el trazo bajo la palabra acentuada va en `#C9714F` y el solecito de
 
 ## Portada del reel
 - Foto sonriente ya con color, arco con sol detrás, título en Raíz con palabras de ella y «TESTIMONIO» grande. Todo dentro del recorte 3:4 de la cuadrícula.
+
+## Pedido de Jose, 22 dic 2026
+- **Música:** triste, melancólica y nostálgica, y distinta en cada reel (`sonido.py CARPETA VIDEO MUNDO HERRAMIENTAS`). Mundos: vals, guitarra,
+  cinta, chelo, cajita, marea, noche, camino. Diana conserva la suya, ya aprobada. Anotar qué mundo lleva cada reel para comparar resultados.
+- **Subtítulos «Poema»** (propuesta de Claude, pendiente de que Jose la apruebe): versos a la izquierda en Google Sans y la palabra importante
+  escrita a mano en Raíz. Sin color de resaltado.

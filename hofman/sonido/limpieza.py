@@ -19,6 +19,18 @@ def piso(video: Path, inicio: float, dur: float) -> float:
     return float(np.percentile(20 * np.log10(np.sqrt((x[:n * 800].reshape(n, 800) ** 2).mean(1)) + 1e-7), 8))
 
 
+def aislada(video: Path, segundos: int = 150) -> bool:
+    """¿La voz ya viene aislada? Sus pausas quedan en silencio casi total (bajo -80 dB); una grabación normal no baja de -70.
+    Volver a limpiarla se come las sílabas suaves («empecé a buscar» desaparecía de la mezcla)."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-t", str(segundos), "-i", str(video), "-vn", "-af", "highpass=f=300,lowpass=f=7000",
+                        "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], capture_output=True)
+    x = np.frombuffer(r.stdout[:len(r.stdout) // 4 * 4], np.float32)
+    n = len(x) // 800
+    if n < 40:
+        return False
+    return float(np.percentile(20 * np.log10(np.sqrt((x[:n * 800].reshape(n, 800) ** 2).mean(1)) + 1e-7), 2)) < -80
+
+
 def emparejar(pisos: list[float]) -> list[str]:
     """Filtro de ffmpeg para cada toma ("" si ya está pareja). El objetivo es la mitad más limpia."""
     buenos = [p for p in pisos if np.isfinite(p)]
