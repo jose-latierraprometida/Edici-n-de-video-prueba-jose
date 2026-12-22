@@ -123,33 +123,47 @@ def navegador() -> str | None:
     return _navegador() or next((str(p) for p in sorted(base.rglob("chrome-headless-shell")) if p.is_file()), None)
 
 
-def dibujar_js(renglones: list[str], js: Path, nombre: str, w: int, h: int, color: str, techo: int, salida: Path,
-               ancho: float = 0.82, asoma: float = 0.35, junta: float = 0.35, opciones: dict | None = None) -> Path:
-    """Letra propia de una marca que no es fuente instalable: un .js con `draw<nombre>` y `measure<nombre>` que la
-    dibuja en SVG. Todos los renglones van a la misma altura, en mayúsculas; el más largo ocupa `ancho` del cuadro."""
+def tinta_js(textos: list[str], js: Path, nombre: str, w: int, ancho: float, opciones: dict | None = None,
+             tope: float | None = None, doble: bool = False) -> list[tuple]:
+    """Dibuja cada texto con la letra propia de una marca: un .js con `draw<nombre>` y `measure<nombre>` que la hace en SVG.
+    Devuelve [(tinta en gris recortada, altura de la mayúscula)]. Sin `tope`, todos a la misma altura y el más largo ocupa
+    `ancho` del cuadro; con `tope`, cada uno crece hasta esa altura si cabe. `doble`: imagen al doble de tamaño."""
     import json
     import subprocess
     import tempfile
 
     from PIL import Image
-    textos, alto = [r.upper() for r in renglones], int(w * 0.5)
+    alto = int(w * 0.5)
     pagina = f"""<!doctype html><meta charset=utf-8><style>*{{margin:0}}svg{{display:block}}</style><body><script>
 {js.read_text(encoding="utf-8")}
 </script><script>
-const T={json.dumps(textos)}, O={json.dumps(opciones or {})}, W={w}, H={alto};
-const cap=100*{ancho}*W/Math.max(...T.map(t=>measure{nombre}(t,{{...O,cap:100}})));
+const T={json.dumps(textos)}, O={json.dumps(opciones or {})}, W={w}, H={alto}, TOPE={json.dumps(tope)};
+const A=T.map(t=>100*{ancho}*W/measure{nombre}(t,{{...O,cap:100}})), M=Math.min(...A);
+const C=A.map(a=>TOPE?Math.min(a,TOPE):M); document.title=JSON.stringify(C);
 T.forEach((t,i)=>{{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('width',W);s.setAttribute('height',H);
-document.body.appendChild(s);draw{nombre}(s,t,{{...O,x:W/2,y:H/2+cap/2,cap,color:'#000',align:'center',seed:7+i}});}});
+document.body.appendChild(s);draw{nombre}(s,t,{{...O,x:W/2,y:H/2+C[i]/2,cap:C[i],color:'#000',align:'center',seed:7+i}});}});
 </script>"""
+    base = [navegador(), "--headless", "--disable-gpu", "--hide-scrollbars"]
     with tempfile.TemporaryDirectory() as t:
         html, png = Path(t) / "l.html", Path(t) / "l.png"
         html.write_text(pagina, encoding="utf-8")
-        subprocess.run([navegador(), "--headless", "--disable-gpu", "--hide-scrollbars", "--default-background-color=00000000", "--force-device-scale-factor=2",
+        subprocess.run([*base, "--default-background-color=00000000", "--force-device-scale-factor=2",
                         f"--window-size={w},{alto * len(textos)}", f"--screenshot={png}", html.as_uri()],
                        check=True, capture_output=True, timeout=60)
-        tinta = Image.open(png).convert("RGBA").getchannel("A").resize((w, alto * len(textos)), Image.LANCZOS)   # al doble y reducida: borde limpio
-    lineas = [tinta.crop((0, i * alto, w, (i + 1) * alto)) for i in range(len(textos))]
-    lineas = [x.crop(x.point(lambda v: 255 * (v > 40)).getbbox()) for x in lineas]
+        dom = subprocess.run([*base, "--dump-dom", html.as_uri()], check=True, capture_output=True, text=True, timeout=60).stdout
+        caps = json.loads(dom.split("<title>")[1].split("</title>")[0])
+        tinta = Image.open(png).convert("RGBA").getchannel("A")
+        if not doble:
+            tinta = tinta.resize((w, alto * len(textos)), Image.LANCZOS)      # al doble y reducida: borde limpio
+    e = 2 if doble else 1
+    lineas = [tinta.crop((0, i * alto * e, w * e, (i + 1) * alto * e)) for i in range(len(textos))]
+    return [(x.crop(x.point(lambda v: 255 * (v > 40)).getbbox()), c) for x, c in zip(lineas, caps)]
+
+
+def dibujar_js(renglones: list[str], js: Path, nombre: str, w: int, h: int, color: str, techo: int, salida: Path,
+               ancho: float = 0.82, asoma: float = 0.35, junta: float = 0.35, opciones: dict | None = None) -> Path:
+    """El título de detrás con la letra propia de la marca, en mayúsculas."""
+    lineas = [x for x, _ in tinta_js([r.upper() for r in renglones], js, nombre, w, ancho, opciones)]
     return _apoyar(lineas, w, h, color, techo, salida, asoma, junta)
 
 

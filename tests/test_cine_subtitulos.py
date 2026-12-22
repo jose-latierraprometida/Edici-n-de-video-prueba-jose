@@ -135,3 +135,17 @@ def test_solo_se_limpia_la_toma_ruidosa():
     from hofman.sonido.limpieza import emparejar
     f = emparejar([-52, -60, -61, float("nan"), -60])
     assert f[0].startswith("afftdn") and f[1:] == ["", "", "", ""]
+
+
+def test_letra_de_marca_solo_en_acentos(monkeypatch, tmp_path):
+    from PIL import Image
+    from hofman.reels import detras, subtitulos as st
+    pedidos = []
+    monkeypatch.setattr(st, "REMOTION", tmp_path)
+    monkeypatch.setattr(detras, "tinta_js", lambda textos, *a, **k: pedidos.extend(textos) or [(Image.new("L", (80, 40), 255), 30.0) for _ in textos])
+    w = lambda t, **k: {"texto": t, "inicio": 0, "fin": 1, **k}
+    g = [{"acento": True, "palabras": [w("la", chica=True), w("calma,")]}, {"acento": False, "palabras": [w("hola")]}]
+    e = {"color": "#FFFFFF", "_carpeta_fuentes": str(tmp_path), "acento_js": "x.js", "acento_nombre": "X"}
+    st.letra_de_marca(g, e)
+    assert pedidos == ["CALMA"] and (tmp_path / "public" / g[0]["letra"]["archivo"]).exists() and "letra" not in g[1]
+    assert "letra" not in st.letra_de_marca([{"acento": True, "palabras": [w("a")]}], {"color": "#FFFFFF"})[0]

@@ -45,6 +45,8 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - Corte sobre la misma toma: acercar 1,2x o más (`cerca`), o nada. Un acercamiento chiquito parece un salto. Y nunca otro zoom enseguida.
 **Textos en pantalla**
 - La palabra pequeña que va antes de la grande se pega encima de ella y arranca donde ella arranca; nunca sola y separada.
+- Sombra suave en las palabras pequeñas: la fuerte es solo de la palabra grande, nunca dos sombras juntas.
+- La palabra acentuada puede ir en la letra propia de la marca (`acento_js` en `marca.toml`, la misma del título y el cierre).
 - La palabra con fuerza se queda; un «y» o un «que» nunca se queda solo. Cada subtítulo sale cuando la palabra suena de verdad.
 - Títulos grandes detrás de la persona: se leen completos. Probar la letra en imagen quieta antes de armar.
 **Color**

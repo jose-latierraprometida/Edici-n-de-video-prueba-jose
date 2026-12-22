@@ -323,10 +323,32 @@ def asignar_imagenes_canva(grupos: list[dict], carpeta: Path) -> list[dict]:
     return grupos
 
 
+def letra_de_marca(grupos: list[dict], estilo: dict) -> list[dict]:
+    """Con `acento_js` en la marca, la palabra grande se dibuja con su letra propia (ver detras.tinta_js), en mayúsculas."""
+    con = [g for g in grupos if g.get("acento")] if estilo.get("acento_js") else []
+    if not con:
+        return grupos
+    from PIL import Image
+
+    from .detras import tinta_js
+    textos = [re.sub(r"[.,;:]$", "", " ".join(w["texto"] for w in g["palabras"] if not w.get("chica"))).upper() for g in con]
+    hechas = tinta_js(textos, Path(estilo["_carpeta_fuentes"]) / estilo["acento_js"], estilo["acento_nombre"], 1080,
+                      estilo.get("acento_ancho", 0.8), estilo.get("acento_opciones"), estilo.get("acento_tope", 118), doble=True)
+    for g, t, (tinta, cap) in zip(con, textos, hechas):
+        f = f"acentos/js_{hashlib.sha1((t + estilo['color'] + str(cap) + str(estilo.get('acento_opciones'))).encode()).hexdigest()[:14]}.png"
+        (REMOTION / "public" / f).parent.mkdir(parents=True, exist_ok=True)
+        im = Image.new("RGBA", tinta.size, estilo["color"])
+        im.putalpha(tinta)
+        im.save(REMOTION / "public" / f)
+        g["letra"] = {"archivo": f, "w": tinta.width / 2, "h": tinta.height / 2, "cap": round(cap, 2), "texto": t}
+    return grupos
+
+
 def renderizar_capa(grupos: list[dict], estilo: dict, ancho: int, alto: int, fps: float,
                     duracion: float, salida: Path) -> Path:
     """Capa transparente (ProRes 4444 con alfa) con los subtítulos."""
     _preparar_remotion()
+    letra_de_marca(grupos, estilo)
     fuentes = _fuentes_publicas(estilo["fuente"], estilo.get("_carpeta_fuentes", ""))
     hay_acentos = any(g.get("acento") for g in grupos)
     if hay_acentos and estilo.get("acento_origen") != "canva":
@@ -349,7 +371,7 @@ def renderizar_capa(grupos: list[dict], estilo: dict, ancho: int, alto: int, fps
     cmd = ["npx", "remotion", "render", "src/index.ts", "Subtitulos", str(salida.resolve()),
            f"--props={ruta_props.resolve()}", "--codec=prores", "--prores-profile=4444",
            "--pixel-format=yuva444p10le", "--image-format=png", "--log=error",
-           f"--public-dir={publico_minimo([f['archivo'] for f in fuentes] + [g['imagen'] for g in grupos if g.get('imagen')])}"]
+           f"--public-dir={publico_minimo([f['archivo'] for f in fuentes] + [g['imagen'] for g in grupos if g.get('imagen')] + [g['letra']['archivo'] for g in grupos if g.get('letra')])}"]
     nav = _navegador()
     if nav:
         cmd.append(f"--browser-executable={nav}")

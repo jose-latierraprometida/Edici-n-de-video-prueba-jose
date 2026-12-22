@@ -1,7 +1,7 @@
 // Subtítulos «cine»: cada palabra sube y se enfoca justo cuando se dice; en las frases clave, lo pequeño
 // queda arriba y la palabra importante se escribe grande, con un trazo a mano que se dibuja debajo.
 import React from "react";
-import { AbsoluteFill, Easing, interpolate } from "remotion";
+import { AbsoluteFill, Easing, Img, interpolate, staticFile } from "remotion";
 import type { EstiloSubtitulos, Grupo } from "./tipos";
 
 const LLEGA = Easing.bezier(0.16, 1, 0.3, 1);
@@ -44,13 +44,17 @@ export const SubtitulosCine: React.FC<{ estilo: EstiloSubtitulos; grupos: Grupo[
   const chicas = g.palabras.filter((p) => p.chica && !p.abajo), abajo = g.palabras.filter((p) => p.abajo), grandes = g.palabras.filter((p) => !p.chica);
   const texto = grandes.map((p) => p.texto).join(" ").replace(/[.,;:]$/, "");
   const a = grandes[0].inicio, dur = Math.min(Math.max(grandes[grandes.length - 1].fin - a, 0.45), 0.85);
-  const tam = Math.min(e.tamano * e.acento_escala, 860 / (texto.length * 0.445));
+  const L = g.letra;
+  const tam = L ? L.cap * 1.25 : Math.min(e.tamano * e.acento_escala, 860 / (texto.length * 0.445));
   const v = va(t, a - ANTES, a + dur, Easing.bezier(0.45, 0.05, 0.3, 1));
   const linea = va(t, a + 0.18, a + 0.18 + 0.7, Easing.bezier(0.65, 0, 0.35, 1));
-  const ancho = Math.min(texto.length * tam * 0.38 + 60, 860);
+  const ancho = L ? L.w : Math.min(texto.length * tam * 0.38 + 60, 860);
   // lo pequeño va pegado encima de la palabra grande y arranca donde ella arranca
   const chico = e.tamano * 0.86, fam = `"${e.acento_fuente}"`;
-  const arriba = tinta(texto, `${e.acento_peso} ${tam}px ${fam}`, mide(chicas.map((p) => p.texto).join(" "), `${e.peso} ${chico}px "${e.fuente}"`) + 0.1 * tam);
+  const largo = mide(chicas.map((p) => p.texto).join(" "), `${e.peso} ${chico}px "${e.fuente}"`);
+  // con la letra de la marca: la tilde (o la virgulilla) solo estorba si queda debajo de lo pequeño
+  const tilde = L ? [...L.texto].findIndex((c) => "ÁÉÍÓÚÑÜ".includes(c)) : -1;
+  const arriba = L ? { sube: tilde >= 0 && (tilde / L.texto.length) * L.w < largo + 0.2 * L.cap ? L.h : L.cap, izq: 0 } : tinta(texto, `${e.acento_peso} ${tam}px ${fam}`, largo + 0.1 * tam);
   const color = e.trazo || e.acento_color || e.color_activo;
   return (
     <AbsoluteFill>
@@ -58,13 +62,17 @@ export const SubtitulosCine: React.FC<{ estilo: EstiloSubtitulos; grupos: Grupo[
       <div style={caja}>
         <div style={{ fontFamily: `"${e.acento_fuente}", cursive`, fontWeight: e.acento_peso, fontSize: tam * k, lineHeight: 1.12, color: e.color, whiteSpace: "nowrap", WebkitTextStroke: `${1.6 * k}px ${e.color}`,
           margin: `0 ${-80 * k}px`, padding: `0 ${80 * k}px`,
-          filter: `drop-shadow(0 ${3 * k}px ${7 * k}px rgba(20,12,8,.62)) drop-shadow(0 0 ${22 * k}px rgba(20,12,8,.42))`, transform: `scale(${1 + 0.035 * va(t, a, g.fin, (x) => x)})` }}>
+          transform: `scale(${1 + 0.035 * va(t, a, g.fin, (x) => x)})` }}>
           {chicas.length ? <span style={{ position: "relative", display: "inline-block", width: 0, height: 0 }}>
-            <span style={{ ...fila, flexWrap: "nowrap", position: "absolute", left: (0.35 * tam + arriba.izq) * k, bottom: (arriba.sube + 0.1 * chico) * k, fontSize: chico * k, lineHeight: 0.92, WebkitTextStroke: "0", whiteSpace: "nowrap" }}>{chicas.map(palabra)}</span>
+            <span style={{ ...fila, flexWrap: "nowrap", position: "absolute", left: (L ? 0 : 0.35 * tam + arriba.izq) * k, bottom: (arriba.sube + (L ? 0.5 : 0.1) * chico) * k, fontSize: chico * k, lineHeight: 0.92, WebkitTextStroke: "0", whiteSpace: "nowrap" }}>{chicas.map(palabra)}</span>
           </span> : null}
-          <span style={{ display: "inline-block", padding: `${0.18 * tam * k}px ${0.35 * tam * k}px`, margin: `${-0.18 * tam * k}px 0`, WebkitMaskImage: `linear-gradient(100deg, #000 ${v * 128 - 26}%, transparent ${v * 128}%)`, maskImage: `linear-gradient(100deg, #000 ${v * 128 - 26}%, transparent ${v * 128}%)` }}>{texto}</span>
+          {/* la sombra fuerte es solo de la palabra grande: lo pequeño ya trae la suya y dos juntas ensucian */}
+          <span style={{ display: "inline-block", filter: `drop-shadow(0 ${3 * k}px ${7 * k}px rgba(20,12,8,.62)) drop-shadow(0 0 ${22 * k}px rgba(20,12,8,.42))` }}>
+          {L ? <Img src={staticFile(L.archivo)} style={{ display: "inline-block", verticalAlign: "baseline", width: L.w * k, height: L.h * k, WebkitMaskImage: `linear-gradient(100deg, #000 ${v * 128 - 26}%, transparent ${v * 128}%)`, maskImage: `linear-gradient(100deg, #000 ${v * 128 - 26}%, transparent ${v * 128}%)` }} /> :
+          <span style={{ display: "inline-block", padding: `${0.18 * tam * k}px ${0.35 * tam * k}px`, margin: `${-0.18 * tam * k}px 0`, WebkitMaskImage: `linear-gradient(100deg, #000 ${v * 128 - 26}%, transparent ${v * 128}%)`, maskImage: `linear-gradient(100deg, #000 ${v * 128 - 26}%, transparent ${v * 128}%)` }}>{texto}</span>}
+          </span>
         </div>
-        <svg width={ancho * k} height={34 * k} viewBox={`0 0 ${ancho} 34`} style={{ display: "block", margin: `${-0.13 * tam * k}px auto ${10 * k}px`, overflow: "visible", filter: `drop-shadow(0 ${2 * k}px ${4 * k}px rgba(20,12,8,.45))` }}>
+        <svg width={ancho * k} height={34 * k} viewBox={`0 0 ${ancho} 34`} style={{ display: "block", margin: `${(L ? 4 : -0.13 * tam) * k}px auto ${(L ? 16 : 10) * k}px`, overflow: "visible", filter: `drop-shadow(0 ${2 * k}px ${4 * k}px rgba(20,12,8,.45))` }}>
           <path d={`M 4 24 C ${ancho * 0.24} 9, ${ancho * 0.62} 5, ${ancho - 4} 15`} fill="none" stroke={color} strokeWidth={6} strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - linea} opacity={linea > 0 ? 1 : 0} />
           <path d={`M ${ancho * 0.93} 25 C ${ancho * 0.72} 15, ${ancho * 0.42} 17, ${ancho * 0.2} 31`} fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - va(t, a + 0.7, a + 1.25)} opacity={t > a + 0.7 ? 0.9 : 0} />
         </svg>
