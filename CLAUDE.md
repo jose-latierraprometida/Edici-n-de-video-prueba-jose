@@ -92,6 +92,9 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - **Ahorrar siempre tiempo y recursos** (regla de Jose, 22 dic 2026): antes de volver a exportar, hacer la lista de qué pedazos cambian de verdad y
   reutilizar el resto tal cual (planos, bloques, voz, música, tomas). Nunca rearmar un video completo por un cambio puntual. Trabajar por pedazos
   guardados, y decirle a Jose cuántos se rehacen y cuánto tarda.
+- **Entregar siempre la versión liviana** (regla de Jose, 22 dic 2026), en todo video: HEVC de 10 bits, `libx265 -crf 24 -preset medium`, etiqueta `hvc1`,
+  `+faststart` y el sonido copiado tal cual. Mismo tamaño de imagen, unas 7 veces menos peso. Comparar un cuadro ampliado con el original antes de
+  mandarla. El pesado queda solo como respaldo, para volver a editar o subir a YouTube.
 - Decidir los detalles, mandar cada archivo apenas esté listo, máximo 8 puntos para revisar. Si Jose oye o ve algo, es cierto: buscarlo ahí.
 
 ## Estructura
