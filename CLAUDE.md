@@ -78,6 +78,7 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 **Color**
 - **Siempre desde el original:** un video adjuntado desde el celular llega comprimido (720p, 8 bits, 2 Mbps) y pierde toda la definición. Mirar tamaño y
   bits ANTES de colorizar; si llegó reducido, buscar el original por su nombre (`mdfind -name`, Descargas, iCloud Drive) o pedirlo. Nunca entregar desde la copia.
+  **Avisarle a Jose de una, antes de empezar** (pedido suyo, 27 dic 2026): «llegó en 720p, no en 4K», no al final ni como nota.
 - Al sacar un video por pedazos en paralelo, cortar por número de cuadro (`trim=start_frame`), no por segundo, y comparar cada cuadro con el original.
 - **Grano:** a Jose le gusta apenas perceptible (varias veces pidió bajarlo), aunque pida «ruido decente». Partir de una desviación de 0,003.
 - **Glow:** moderado aunque pida «buen glow»; en el video del café pidió bajarlo y quedó a la mitad (`glow` 0,5, `halo` 0,07, difusión 11 %).
