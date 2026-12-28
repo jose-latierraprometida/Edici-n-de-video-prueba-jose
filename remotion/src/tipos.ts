@@ -1,7 +1,7 @@
 export type Palabra = { texto: string; inicio: number; fin: number; chica?: boolean; abajo?: boolean };
 // palabra grande ya dibujada con la letra propia de la marca
 export type LetraMarca = { archivo: string; w: number; h: number; cap: number; texto: string; trazos?: { d: string; x: number; largo: number }[] };
-export type Grupo = { inicio: number; fin: number; acento?: boolean; imagen?: string; letra?: LetraMarca; palabras: Palabra[] };
+export type Grupo = { inicio: number; fin: number; acento?: boolean; imagen?: string; letra?: LetraMarca; escribe?: [number, number]; palabras: Palabra[] };
 
 export type EstiloSubtitulos = {
   fuente: string;          // familia de Google Fonts, ej. "Archivo"

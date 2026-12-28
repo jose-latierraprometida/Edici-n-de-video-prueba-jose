@@ -70,7 +70,7 @@ export const SubtitulosMano: React.FC<{ estilo: EstiloSubtitulos; grupos: Grupo[
     );
   }
   const L = g.letra, chicas = g.palabras.filter((p) => p.chica && !p.abajo), abajo = g.palabras.filter((p) => p.abajo), grandes = g.palabras.filter((p) => !p.chica);
-  const a = grandes[0].inicio - 0.1, dur = Math.min(Math.max(grandes[grandes.length - 1].fin - a, 0.6), 1.15);
+  const [a, dur] = g.escribe ?? [grandes[0].inicio - 0.1, Math.min(Math.max(grandes[grandes.length - 1].fin - grandes[0].inicio + 0.1, 0.6), 1.15)];
   const alta = L ? L.h : tam * 2;
   const chico = (ps: Grupo["palabras"], cuando: number) => ps.length ? <div style={{ ...base, fontSize: tam * 0.86 * k, ...(modo === "pelicula" ? { opacity: va(t, cuando, cuando + 0.4) } : modo === "tinta" ? brota : luz(va(t, cuando, cuando + 0.4))) }}>{ps.map((p) => p.texto).join(" ")}</div> : null;
   return (

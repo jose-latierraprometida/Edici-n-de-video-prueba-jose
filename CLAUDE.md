@@ -215,3 +215,9 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
   LUT de película muy sutil (`color/pelicula.py`). La sección `[final]` lo mide en la cara de cada plano (`podcast/revelado.py`).
 - **Mist:** suave; en la toma general, una quinta parte (`acabado.general`), porque sus ventanas ya traen resplandor.
 - `revelado.pasar` pone el acabado encima de planos ya terminados: sirve cuando los originales no están a mano.
+
+**Palabras grandes y finales (27 dic 2026)**
+- Una palabra acentuada siempre termina de escribirse y se queda quieta para leerla (0,8 s; con prisa, mínimo cerca de 0,5 s) antes de irse. Lo hace solo `acentos_completos` en `hofman/reels/subtitulos.py`; antes de entregar, mirar un cuadro de cada una justo antes de salir.
+- Sin cierre: quitar `--cierre-video`, dejar cerca de 1 s después de la última palabra y salir suave a negro con la música bajando. Nunca labios mudos.
+- Los pajaritos o el ambiente suenan a ruido cuando la voz viene de una toma ruidosa: en esas, no ponerlos.
+- Si se arma de nuevo la imagen, volver a empatar la voz frase por frase con la imagen nueva: los cortes pueden variar unos cuadros.

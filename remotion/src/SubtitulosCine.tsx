@@ -46,7 +46,7 @@ export const SubtitulosCine: React.FC<{ estilo: EstiloSubtitulos; grupos: Grupo[
 
   const chicas = g.palabras.filter((p) => p.chica && !p.abajo), abajo = g.palabras.filter((p) => p.abajo), grandes = g.palabras.filter((p) => !p.chica);
   const texto = grandes.map((p) => p.texto).join(" ").replace(/[.,;:]$/, "");
-  const a = grandes[0].inicio, dur = Math.min(Math.max(grandes[grandes.length - 1].fin - a, 0.45), 0.85);
+  const a = g.escribe ? g.escribe[0] + 0.05 : grandes[0].inicio, dur = Math.min(g.escribe ? g.escribe[1] : Math.max(grandes[grandes.length - 1].fin - a, 0.45), 0.85);
   const L = g.letra;
   const tam = L ? L.cap * 1.25 : Math.min(e.tamano * e.acento_escala, 860 / (texto.length * 0.445));
   const v = va(t, a - ANTES, a + dur, Easing.bezier(0.45, 0.05, 0.3, 1));

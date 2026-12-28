@@ -267,7 +267,40 @@ def agrupar(palabras: list[dict], max_palabras=3, max_letras=18, pausa_corte=0.3
         out.append({"inicio": g[0]["inicio"], "fin": round(max(fin, g[-1]["fin"]), 3),
                     "acento": bool(g[0].get("acento")),
                     "palabras": [{k: w[k] for k in ("texto", "inicio", "fin", "chica", "abajo") if k in w} for w in g]})
-    return out
+    return acentos_completos(out, duracion)
+
+
+ESCRIBE, ESCRIBE_MIN = (0.6, 1.15), 0.45     # lo que tarda en escribirse la palabra grande; con prisa, el mínimo
+LEIDA = 0.8                                  # ya escrita del todo, se queda quieta al menos esto antes de empezar a irse
+SALE = 0.22                                  # lo que tarda en irse (igual en SubtitulosMano.tsx y SubtitulosCine.tsx)
+CEDE = 0.6                                   # lo más que se atrasa el renglón siguiente para dejarla terminar
+
+
+def acentos_completos(grupos: list[dict], duracion: float | None = None) -> list[dict]:
+    """Ninguna palabra grande se borra antes de terminar de escribirse y leerse. Deja en cada una `escribe`: [cuándo empieza, cuánto tarda].
+    En orden: usa el silencio que sigue, se escribe más rápido, empieza un poco antes y, si aún falta, el renglón siguiente espera."""
+    for i, g in enumerate(grupos):
+        if not g.get("acento"):
+            continue
+        grandes = [w for w in g["palabras"] if not w.get("chica")] or g["palabras"]
+        abajo = [w for w in g["palabras"] if w.get("abajo")]
+        a = grandes[0]["inicio"] - 0.1
+        d = min(max(grandes[-1]["fin"] - a, ESCRIBE[0]), ESCRIBE[1])
+        sig = grupos[i + 1] if i + 1 < len(grupos) else None
+        tope = sig["inicio"] if sig else duracion or float("inf")
+        falta = lambda: max(a + d + LEIDA, abajo[-1]["inicio"] + 0.4 + 0.5 if abajo else 0) + SALE - g["fin"]
+        if falta() > 0:
+            g["fin"] = min(g["fin"] + falta(), max(tope, g["fin"]))
+        if falta() > 0:
+            d = max(ESCRIBE_MIN, d - falta())
+        if falta() > 0:
+            a = max(min(a, g["inicio"]), a - falta(), a - 0.25)
+        if falta() > 0 and sig:
+            ultimo = sig["fin"] - (MIN_ACENTO if sig.get("acento") else 0.5)
+            g["fin"] = round(max(g["fin"], min(g["fin"] + min(falta(), CEDE), ultimo)), 3)
+            sig["inicio"] = max(sig["inicio"], g["fin"])
+        g["fin"], g["escribe"] = round(g["fin"], 3), [round(a, 3), round(d, 3)]
+    return grupos
 
 
 def _navegador() -> str | None:
