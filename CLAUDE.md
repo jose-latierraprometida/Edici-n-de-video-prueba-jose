@@ -82,6 +82,9 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - Al sacar un video por pedazos en paralelo, cortar por número de cuadro (`trim=start_frame`), no por segundo, y comparar cada cuadro con el original.
 - **Grano:** a Jose le gusta apenas perceptible (varias veces pidió bajarlo), aunque pida «ruido decente». Partir de una desviación de 0,003.
 - **Glow:** moderado aunque pida «buen glow»; en el video del café pidió bajarlo y quedó a la mitad (`glow` 0,5, `halo` 0,07, difusión 11 %).
+- **Verdes de paisaje:** vivos y frescos, nunca mostaza (Jose escogió el más intenso de tres, 27 dic 2026). Al calentar la imagen el pasto se amarilla:
+  corregirlo aparte, sin tocar tejas, muro ni cielo.
+- Paneo con exposición automática: medir la luz sobre los mismos puntos cuadro a cuadro y compensarla de a poco, protegiendo el cielo.
 - **Etiqueta de color del archivo:** todo video final sale marcado bt709 en sus tres datos (primarios, transferencia y matriz). ffmpeg hereda los
   primarios bt2020 de la toma LOG aunque se pidan bt709: poner `setparams` al final del filtro y comprobar con ffprobe. Si no, el celular lo muestra rojizo.
 - Medir la piel por zonas (frente, mejillas, mentón, cuello) y mirarla ampliada: ni verdosa, ni amarilla, ni roja, ni pálida. Cambios sutiles.
