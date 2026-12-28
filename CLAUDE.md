@@ -76,6 +76,9 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
   la cinta quede sobre el pelo y los subtítulos bajo el mentón. Un cierre a pantalla completa puede bajar hasta 1560 (`receta/cierre_zona.py`).
 - Al entrar el cierre, la cinta se va. Comprobar en foto con el recuadro dibujado antes de armar. En los reels de A Solaz, revisar además las animaciones.
 **Color**
+- **Siempre desde el original:** un video adjuntado desde el celular llega comprimido (720p, 8 bits, 2 Mbps) y pierde toda la definición. Mirar tamaño y
+  bits ANTES de colorizar; si llegó reducido, buscar el original por su nombre (`mdfind -name`, Descargas, iCloud Drive) o pedirlo. Nunca entregar desde la copia.
+- Al sacar un video por pedazos en paralelo, cortar por número de cuadro (`trim=start_frame`), no por segundo, y comparar cada cuadro con el original.
 - **Grano:** a Jose le gusta apenas perceptible (varias veces pidió bajarlo), aunque pida «ruido decente». Partir de una desviación de 0,003.
 - **Glow:** moderado aunque pida «buen glow»; en el video del café pidió bajarlo y quedó a la mitad (`glow` 0,5, `halo` 0,07, difusión 11 %).
 - **Etiqueta de color del archivo:** todo video final sale marcado bt709 en sus tres datos (primarios, transferencia y matriz). ffmpeg hereda los
