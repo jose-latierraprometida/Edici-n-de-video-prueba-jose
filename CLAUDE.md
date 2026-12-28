@@ -76,6 +76,8 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
   la cinta quede sobre el pelo y los subtítulos bajo el mentón. Un cierre a pantalla completa puede bajar hasta 1560 (`receta/cierre_zona.py`).
 - Al entrar el cierre, la cinta se va. Comprobar en foto con el recuadro dibujado antes de armar. En los reels de A Solaz, revisar además las animaciones.
 **Color**
+- **Grano:** a Jose le gusta apenas perceptible (dos veces pidió bajarlo), aunque pida «ruido decente». Partir de una desviación de 0,0065 y
+  comprimir con `-tune grain` para que no se borre ni se vuelva manchas.
 - **Etiqueta de color del archivo:** todo video final sale marcado bt709 en sus tres datos (primarios, transferencia y matriz). ffmpeg hereda los
   primarios bt2020 de la toma LOG aunque se pidan bt709: poner `setparams` al final del filtro y comprobar con ffprobe. Si no, el celular lo muestra rojizo.
 - Medir la piel por zonas (frente, mejillas, mentón, cuello) y mirarla ampliada: ni verdosa, ni amarilla, ni roja, ni pálida. Cambios sutiles.
