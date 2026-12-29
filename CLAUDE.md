@@ -218,6 +218,8 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 
 **Palabras grandes y finales (27 dic 2026)**
 - Una palabra acentuada siempre termina de escribirse y se queda quieta para leerla (0,8 s; con prisa, mínimo cerca de 0,5 s) antes de irse. Lo hace solo `acentos_completos` en `hofman/reels/subtitulos.py`; antes de entregar, mirar un cuadro de cada una justo antes de salir.
+- Si una palabra grande no alcanza a leerse ni apretando los tiempos (menos de 0,45 s ya escrita), va como renglón normal (automático, 28 dic 2026).
 - Sin cierre: quitar `--cierre-video`, dejar cerca de 1 s después de la última palabra y salir suave a negro con la música bajando. Nunca labios mudos.
+- El cuadro en que se detiene la persona al final va con los ojos abiertos: mirarlo antes de entregar y mover `quieta` unos cuadros si hace falta.
 - Los pajaritos o el ambiente suenan a ruido cuando la voz viene de una toma ruidosa: en esas, no ponerlos.
 - Si se arma de nuevo la imagen, volver a empatar la voz frase por frase con la imagen nueva: los cortes pueden variar unos cuadros.

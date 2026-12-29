@@ -273,6 +273,7 @@ def agrupar(palabras: list[dict], max_palabras=3, max_letras=18, pausa_corte=0.3
 ESCRIBE, ESCRIBE_MIN = (0.6, 1.15), 0.45     # lo que tarda en escribirse la palabra grande; con prisa, el mínimo
 LEIDA = 0.8                                  # ya escrita del todo, se queda quieta al menos esto antes de empezar a irse
 SALE = 0.22                                  # lo que tarda en irse (igual en SubtitulosMano.tsx y SubtitulosCine.tsx)
+CABE = 0.45                                  # menos que esto entre terminar de escribirse y desaparecer: no va en grande
 CEDE = 0.6                                   # lo más que se atrasa el renglón siguiente para dejarla terminar
 
 
@@ -300,6 +301,11 @@ def acentos_completos(grupos: list[dict], duracion: float | None = None) -> list
             g["fin"] = round(max(g["fin"], min(g["fin"] + min(falta(), CEDE), ultimo)), 3)
             sig["inicio"] = max(sig["inicio"], g["fin"])
         g["fin"], g["escribe"] = round(g["fin"], 3), [round(a, 3), round(d, 3)]
+        if g["fin"] - a - d < CABE - 1e-6:             # ni así se alcanza a leer: mejor un renglón normal que una palabra a medias
+            g["acento"] = False
+            del g["escribe"]
+            for w in g["palabras"]:
+                w.pop("chica", None), w.pop("abajo", None)
     return grupos
 
 

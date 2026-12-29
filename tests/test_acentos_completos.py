@@ -34,3 +34,12 @@ def test_con_prisa_nunca_pisa_el_siguiente():
     acentos_completos(g, 3)
     assert g[1]["fin"] - g[1]["inicio"] >= 0.499 and g[0]["fin"] <= g[1]["inicio"]
     assert g[0]["escribe"][0] >= -0.1
+
+
+def test_si_no_cabe_va_como_renglon_normal():
+    # «yo ME VOY» pegado a «como un LLAMADO»: se iba a medio escribir
+    g = [_g(28.39, 28.96, [_p("yo", 28.39, 28.47, chica=True), _p("me", 28.47, 28.57), _p("voy.", 28.57, 28.91)], True),
+         _g(28.96, 30.43, [_p("Como", 28.96, 29.18, chica=True), _p("llamado.", 29.3, 29.7)], True)]
+    acentos_completos(g, 50)
+    assert not g[0]["acento"] and "escribe" not in g[0] and not any(w.get("chica") for w in g[0]["palabras"])
+    assert g[1]["acento"] and _quieta(g[1]) >= 0.5
