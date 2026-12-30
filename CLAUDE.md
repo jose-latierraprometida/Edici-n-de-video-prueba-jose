@@ -105,6 +105,8 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - Transiciones: la imagen entera se transforma; nada de persona recortada y pegada sobre un papel.
 - El concepto gráfico de una marca no se usa en otra. La calidad de diagramación sí es común.
 **Sonido**
+- **Los beats de Jose son solo para sus propios videos**, nunca para los de clientes (regla de Jose, 30 dic 2026). Clientes: música compuesta en Hofman
+  o con licencia comercial, anotando de dónde salió.
 - **Cada reel lleva su propia música**, nunca la misma: así se prueba cuál se comparte más. Piezas en `sonido/melancolia.py` (`MUNDOS`).
 - Música y efectos también en los reels. Los efectos, en el tono de la música o de grabaciones reales; nunca golpes ni soplos de computador al inicio.
 **Trato**
