@@ -70,6 +70,14 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
   `poema` (versos a la izquierda, el renglón anterior se apaga arriba), `tinta` o `pelicula`; la palabra importante se escribe trazo por trazo.
 - Ningún renglón termina en «de», «que» o «para que»: esas palabras se van con lo que sigue (`subtitulos._sin_colgantes`).
 - **La cinta nunca toca la cara, el pelo ni el cuerpo:** se abre el encuadre hasta que quepa; si no cabe, ese reel va sin cinta.
+**Ningún texto tapa la cara** (corrección de Jose, 30 dic 2026; para todo reel de cualquier marca y para el podcast)
+- Ni subtítulos, ni etiquetas, ni recuadros: del mentón al texto quedan 30 px o más en TODO el tiempo que dura el texto. Se mide con el
+  contorno de la cara en varios cuadros por texto, nunca a ojo. Si no cabe, se sube a la persona en el cuadro; el texto no sale de la zona segura.
+- **Usar toda la pantalla:** un recuadro o pantalla partida no deja media pantalla vacía. El video puede llegar hasta el borde de abajo; los textos no.
+- **Los reels van también a TikTok:** a la derecha, los textos terminan en x = 960 (120 px libres para los botones).
+- **Color, comparar siempre con el original al lado** antes de mandar: así se nota si la piel quedó pálida. Una pared clara se baja con la silueta
+  de la persona, nunca por color (mancha la frente).
+
 **Zona segura de Instagram** (pedido de Jose, 22 dic 2026; medidas en `reels/zona.py`, para todo reel de cualquier marca)
 - Textos, cinta y títulos entre 270 y 1248 px de alto y a 65 px de los lados (14 % arriba, 35 % abajo, 6 % a los lados: lo que se pide en pauta).
   La cinta va en 270, el título de detrás bajo ella y los subtítulos centrados en 0,585. La cara no pasa de 23 % del alto (`cara_max`), para que
