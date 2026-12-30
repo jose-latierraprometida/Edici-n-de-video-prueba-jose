@@ -233,3 +233,17 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - El cuadro en que se detiene la persona al final va con los ojos abiertos: mirarlo antes de entregar y mover `quieta` unos cuadros si hace falta.
 - Los pajaritos o el ambiente suenan a ruido cuando la voz viene de una toma ruidosa: en esas, no ponerlos.
 - Si se arma de nuevo la imagen, volver a empatar la voz frase por frase con la imagen nueva: los cortes pueden variar unos cuadros.
+
+**Revisión completa ANTES de entregar CUALQUIER cosa, también una vista previa** (regla de Jose, 30 dic 2026: una clienta encontró un corte de voz malo y él quedó mal)
+- **Jamás entregarle a Jose un video, ni siquiera de prueba, sin haber comprobado que no hay errores de cortes, voz, textos, guion, labios ni imagen.**
+  Vale para reels, podcast, VSL y piezas, y para cada versión nueva. Orden: 1) leer el guion final seguido, con sentido completo; 2) mirar el sonido de cada
+  unión; 3) comparar cada texto con lo que se oye, tildes incluidas; 4) ver el video entero, varios cuadros por segundo; 5) medir cara, zona segura y volumen.
+- Lo que no se pueda comprobar (Claude mide el sonido, no lo oye) se dice al entregar, con el segundo exacto. Nunca decir «está perfecto» sin haberlo mirado.
+- Nada sube a Drive sin pasar por la revisión completa, en el archivo final y no en las partes. Si algo falla, se corrige y se revisa de nuevo desde el principio.
+- **Nunca pegar pedazos de voz a mitad de frase** para borrar unas palabras: suena atropellado aunque el texto
+  cuadre. Un corte de voz entra y sale en silencio real, con 0,2 s o más de pausa. Si lo que sobra está en medio de la frase, la parte que falta va escrita
+  en pantalla con música, y la voz vuelve donde ella de verdad respira.
+- Bajo una lámina sin voz, el ruido de la sala sigue sonando: si se apaga del todo, se siente un hueco.
+- El texto de una lámina se va antes de que la lámina se levante: si no, cruza la cara.
+- Que la transcripción diga la frase correcta NO prueba que suene bien. Mirar pausas, espectrograma de cada unión y cuadros de cada salida de texto.
+- Si Claude ve algo raro o dudoso mientras arma, no lo da por bueno: lo arregla o se lo dice a Jose antes de entregar.
