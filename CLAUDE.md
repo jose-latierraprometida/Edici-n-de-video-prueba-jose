@@ -104,6 +104,9 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 **Imagen y diseño**
 - Transiciones: la imagen entera se transforma; nada de persona recortada y pegada sobre un papel.
 - El concepto gráfico de una marca no se usa en otra. La calidad de diagramación sí es común.
+- **Producto que se nombra, producto que se ve** (regla de Jose, 31 dic 2026; para todo cliente que venda algo): cada vez que en un reel se mencione
+  un producto, entra su imagen real en ese momento: foto de la página del cliente o una grabación breve navegando esa página en un celular.
+  Nunca fotos de banco ni inventadas. Mirar ampliado el borde de cada foto recortada, y que el precio que se vea sea el vigente.
 **Sonido**
 - **Los beats de Jose son solo para sus propios videos**, nunca para los de clientes (regla de Jose, 30 dic 2026). Clientes: música compuesta en Hofman
   o con licencia comercial, anotando de dónde salió.
