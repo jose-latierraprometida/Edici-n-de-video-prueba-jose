@@ -98,6 +98,13 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - Medir la piel por zonas (frente, mejillas, mentón, cuello) y mirarla ampliada: ni verdosa, ni amarilla, ni roja, ni pálida. Cambios sutiles.
 - Un ajuste fijo por persona, nunca uno distinto por plano. Intro, piezas animadas y episodio, con el mismo color (`<Img>` y filtros de Remotion
   pueden cambiarlo: comparar un cuadro antes y después).
+**Estabilización** (corrección de Jose, 31 dic 2026: un video suyo salió temblando más que el original; vale para todo video)
+- Estabilizar es seguir el FONDO, nunca a la persona: ni su cara, ni el gorro, ni los brazos, ni lo que mueve con las manos. Se separa con la silueta
+  real, no con un rectángulo alrededor de la cara. A la persona se la acompaña aparte y muy despacio, solo para que no se corte.
+- Medir el temblor del fondo en el ORIGINAL y en el ARCHIVO FINAL, con la misma herramienta. Si el final se mueve más que el original, no se entrega.
+  El cálculo del camino no sirve de prueba: hay que medir el video ya hecho. Un salto raro en los números se investiga, nunca se deja pasar.
+- Si no se logra dejar más quieto que el original, se deja la cámara como la grabaron: el movimiento natural de la mano es mejor que uno inventado.
+- Al enderezar girando, comprobar que no se asome ninguna esquina vacía.
 **Ritmo**
 - Todo reel sale a 30 cuadros por segundo. Una toma a 60 o irregular se pasa a 30 ANTES del encuadre y las máscaras (`__main__._ritmo`): si no,
   sale a tirones, la cinta corre al doble y el arco llega tarde.
@@ -113,6 +120,8 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - **Cada reel lleva su propia música**, nunca la misma: así se prueba cuál se comparte más. Piezas en `sonido/melancolia.py` (`MUNDOS`).
 - Música y efectos también en los reels. Los efectos, en el tono de la música o de grabaciones reales; nunca golpes ni soplos de computador al inicio.
 **Trato**
+- **Toda corrección de Jose se vuelve regla de Hofman para todo** (lo reiteró el 31 dic 2026): se anota aquí el mismo día, sin que lo pida, y se aplica
+  en cualquier video y cliente. Solo va aparte lo que sea exclusivo de una marca.
 - **Ahorrar siempre tiempo y recursos** (regla de Jose, 22 dic 2026): antes de volver a exportar, hacer la lista de qué pedazos cambian de verdad y
   reutilizar el resto tal cual (planos, bloques, voz, música, tomas). Nunca rearmar un video completo por un cambio puntual. Trabajar por pedazos
   guardados, y decirle a Jose cuántos se rehacen y cuánto tarda.
