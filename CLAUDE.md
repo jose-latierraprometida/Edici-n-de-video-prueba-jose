@@ -105,6 +105,8 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
   El cálculo del camino no sirve de prueba: hay que medir el video ya hecho. Un salto raro en los números se investiga, nunca se deja pasar.
 - Si no se logra dejar más quieto que el original, se deja la cámara como la grabaron: el movimiento natural de la mano es mejor que uno inventado.
 - Al enderezar girando, comprobar que no se asome ninguna esquina vacía.
+- **Golpe a la cámara:** si el estabilizador llega a su tope en pleno golpe, frena en seco y se nota más. En ese segundo, darle más recorrido y una respuesta
+  más rápida (suavizado de unos 6 cuadros), medir varias opciones y rehacer solo ese pedazo.
 **Ritmo**
 - Todo reel sale a 30 cuadros por segundo. Una toma a 60 o irregular se pasa a 30 ANTES del encuadre y las máscaras (`__main__._ritmo`): si no,
   sale a tirones, la cinta corre al doble y el arco llega tarde.
