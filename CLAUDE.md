@@ -98,6 +98,10 @@ cuando se pueda. Solo lo propio de una marca (letra, colores, símbolos) vive en
 - Medir la piel por zonas (frente, mejillas, mentón, cuello) y mirarla ampliada: ni verdosa, ni amarilla, ni roja, ni pálida. Cambios sutiles.
 - Un ajuste fijo por persona, nunca uno distinto por plano. Intro, piezas animadas y episodio, con el mismo color (`<Img>` y filtros de Remotion
   pueden cambiarlo: comparar un cuadro antes y después).
+- **Oscurecer el cielo, nunca con recorte** (corrección de Jose, 31 dic 2026: la mano dejaba el fondo blanco por donde pasaba). Un recorte se salta los
+  huecos entre los dedos y el borde del brazo, y ahí queda el cielo claro. Se calcula en cada borde qué parte del píxel es cielo y se baja solo esa.
+  Vale para todo ajuste por zonas (cielo, pared, fondo). Antes de entregar, ampliar 3 veces manos, dedos y pelo EN MOVIMIENTO, con y sin el ajuste: ni halo
+  blanco, ni filo dentado, ni piel apagada. Las hojas de cuadros pequeños no lo muestran.
 **Estabilización** (corrección de Jose, 31 dic 2026: un video suyo salió temblando más que el original; vale para todo video)
 - Estabilizar es seguir el FONDO, nunca a la persona: ni su cara, ni el gorro, ni los brazos, ni lo que mueve con las manos. Se separa con la silueta
   real, no con un rectángulo alrededor de la cara. A la persona se la acompaña aparte y muy despacio, solo para que no se corte.
